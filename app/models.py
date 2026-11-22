@@ -15,9 +15,10 @@ streams       — потоки наших кампаний; kt_snapshot хран
 offers        — кэш офферов: название может быть пустым (роль песочницы видит один оффер);
                 известное название пустым не затираем.
 stream_offers — связки «поток–оффер» в модели «опубликовано vs желаемое»: published_* —
-                что сейчас в Keitaro (по последнему Fetch/Push), desired_* и pinned — что
-                хотим мы. Жёлтый цвет — расхождение половин; он вычисляется (app/states.py),
-                а не хранится. Инварианты держат CHECK-ограничения прямо в базе.
+                что сейчас в Keitaro (по последнему Fetch/Push), kt_link_id — id связки в
+                Keitaro, остающийся и после её исчезновения («была в Keitaro»); desired_* и
+                pinned — что хотим мы. Жёлтый цвет — расхождение половин; он вычисляется
+                (app/states.py), а не хранится. Инварианты держат CHECK-ограничения прямо в базе.
 """
 
 from datetime import datetime
@@ -124,7 +125,10 @@ class StreamOffer(Base):
     stream_id: Mapped[int] = mapped_column(ForeignKey("streams.id", ondelete="CASCADE"))
     kt_offer_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("offers.kt_offer_id"))
 
-    # --- опубликовано: что сейчас в Keitaro (пусто = связки там нет) ---
+    # --- опубликовано: что сейчас в Keitaro (published_* пусты = связки там нет) ---
+    # kt_link_id — id связки в Keitaro. Он СОХРАНЯЕТСЯ, когда связка из Keitaro пропала (удалили
+    # в админке или убрали Push-ем): значение «была в Keitaro». Пустой kt_link_id — оффер добавлен
+    # у нас и в Keitaro не отправлялся ни разу (такую строку Cancel удаляет).
     kt_link_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     published_state: Mapped[str | None] = mapped_column(String)  # active | disabled
     published_share: Mapped[int | None] = mapped_column(Integer)

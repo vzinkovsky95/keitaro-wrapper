@@ -7,7 +7,10 @@
   import { onMount } from 'svelte';
   import { t, errorText } from './i18n.js';
   import { getDictionaries, createCampaign } from './api.js';
+  import { link } from './router.svelte.js';
   import OfferPicker from './OfferPicker.svelte';
+
+  let { oncreated = () => {} } = $props();
 
   let dict = $state(null);
   let error = $state(null);
@@ -40,7 +43,7 @@
     error = null;
     result = null;
     try {
-      result = await createCampaign({
+      const created = await createCampaign({
         name,
         geo,
         offer_id: offer.id,
@@ -48,6 +51,8 @@
         group_id: groupId,
         traffic_source_id: sourceId,
       });
+      result = created;
+      oncreated();
     } catch (e) {
       error = e;
     } finally {
@@ -111,6 +116,11 @@
   <section class="done">
     <p>{t('create.done')}: <strong>{result.campaign.name}</strong></p>
     <p><a href={result.campaign.admin_url} target="_blank" rel="noopener">{t('create.open_in_keitaro')}</a></p>
+    <p>
+      <a href={`/campaigns/${result.campaign.local_id}`} onclick={(e) => link(e, `/campaigns/${result.campaign.local_id}`)}>
+        {t('create.open_editor')}
+      </a>
+    </p>
     <p>{t('create.streams')}: {result.streams.map((s) => `${s.name} (#${s.id})`).join(', ')}</p>
   </section>
 {/if}

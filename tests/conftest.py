@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
+from app.keitaro import KeitaroClient, get_keitaro
 from app.main import app
 from tests.helpers import BASE, KEY, PREFIX, ensure_database
 
@@ -80,3 +81,12 @@ def kt() -> Iterator[respx.MockRouter]:
     """Подставной Keitaro: все запросы клиента перехватывает respx, в сеть ничего не уходит."""
     with respx.mock(base_url=BASE, assert_all_called=False) as router:
         yield router
+
+
+@pytest.fixture
+def api(client: TestClient, settings: Settings, kt: respx.MockRouter) -> Iterator[TestClient]:
+    kt_client = KeitaroClient(settings)
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_keitaro] = lambda: kt_client
+    yield client
+    kt_client.close()

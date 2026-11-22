@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.creator import CreateRequest, create_campaign
 from app.db import get_session
+from app.editor.view import campaign_admin_url
 from app.keitaro import KeitaroClient, get_keitaro
 
 router = APIRouter(prefix="/api")
@@ -47,9 +48,10 @@ def create(
     return {
         "campaign": {
             "id": created.kt_campaign_id,
+            "local_id": created.local_id,  # id в нашей таблице: по нему открывается редактор
             "name": created.name,
             # адрес кампании в админке Keitaro (для кнопки «View in KT»)
-            "admin_url": f"{settings.keitaro_admin_url}/#!/campaign/{created.kt_campaign_id}/main",
+            "admin_url": campaign_admin_url(settings, created.kt_campaign_id),
         },
         "streams": [
             {"id": s.get("id"), "name": s.get("name"), "type": s.get("type")}

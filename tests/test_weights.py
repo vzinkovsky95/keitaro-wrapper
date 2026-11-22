@@ -3,7 +3,7 @@
 import pytest
 
 from app.errors import AppError, ErrorCode
-from app.weights import WeightItem, WeightWarning, distribute, ensure_pushable
+from app.weights import WeightItem, WeightWarning, distribute, ensure_pushable, ensure_shares_sum
 
 
 def item(key: str, *, active: bool = True, pinned: bool = False, share: int = 0) -> WeightItem:
@@ -179,3 +179,30 @@ def test_single_pinned_offer_with_wrong_share_is_not_pushable() -> None:
 def test_removed_offers_do_not_count_for_push() -> None:
     items = [item("a", pinned=True, share=100), item("b", active=False, pinned=False)]
     ensure_pushable(items)
+
+
+# ---------- сумма долей перед Push ----------
+
+
+@pytest.mark.parametrize(
+    "shares_",
+    [[100], [50, 50], [34, 33, 33], [0, 100], [60, 40, 0]],
+)
+def test_shares_sum_100_is_pushable(shares_: list[int]) -> None:
+    ensure_shares_sum([item(f"o{i}", share=v) for i, v in enumerate(shares_)])
+
+
+@pytest.mark.parametrize(
+    ("shares_", "total"), [([46, 53], 99), ([50, 51], 101), ([40], 40), ([0, 0], 0)]
+)
+def test_shares_sum_not_100_is_not_pushable(shares_: list[int], total: int) -> None:
+    with pytest.raises(AppError) as err:
+        ensure_shares_sum([item(f"o{i}", share=v) for i, v in enumerate(shares_)])
+    assert err.value.code is ErrorCode.SHARES_SUM_NOT_100
+    assert err.value.details == {"sum": total}
+
+
+def test_shares_sum_ignores_removed_offers_and_empty_streams() -> None:
+    ensure_shares_sum([item("a", share=100), item("b", active=False, share=0)])
+    ensure_shares_sum([item("a", active=False), item("b", active=False)])  # активных нет
+    ensure_shares_sum([])

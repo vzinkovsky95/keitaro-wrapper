@@ -42,6 +42,17 @@ class ErrorCode(StrEnum):
     SHARE_INVALID = "share_invalid"  # доля вне 0..100
     PINS_EXCEED_100 = "pins_exceed_100"  # сумма закреплённых долей больше 100
     PINNED_SUM_NOT_100 = "pinned_sum_not_100"  # все активные закреплены, а сумма не 100
+    SHARES_SUM_NOT_100 = "shares_sum_not_100"  # сумма долей активных офферов не 100: Push нельзя
+    # Редактор потоков (app/editor)
+    CAMPAIGN_NOT_FOUND = "campaign_not_found"  # нет такой кампании в нашей таблице
+    STREAM_NOT_FOUND = "stream_not_found"
+    STREAM_OFFER_NOT_FOUND = "stream_offer_not_found"  # нет такой связки поток–оффер
+    STREAM_MISSING_IN_KEITARO = "stream_missing_in_keitaro"  # поток удалён в Keitaro
+    STREAM_NOT_EDITABLE = "stream_not_editable"  # поток не с офферами (редирект и т. п.)
+    OFFER_ALREADY_ACTIVE = "offer_already_active"
+    OFFER_NOT_ACTIVE = "offer_not_active"  # убранному офферу нельзя ни закрепить, ни убрать
+    NOTHING_TO_PUSH = "nothing_to_push"  # поток не жёлтый — отправлять нечего
+    STREAM_DUPLICATE_OFFERS = "stream_duplicate_offers"  # в потоке Keitaro оффер дважды
     CAMPAIGN_CREATE_FAILED = "campaign_create_failed"  # сбой на шаге; см. details.rolled_back
 
 

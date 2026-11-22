@@ -42,6 +42,7 @@ class CreateRequest:
 
 @dataclass(frozen=True)
 class CreatedCampaign:
+    local_id: int  # id строки в нашей таблице campaigns (по нему открывается редактор)
     kt_campaign_id: int
     name: str
     streams: list[dict[str, Any]]
@@ -162,11 +163,12 @@ def create_campaign(
 
     # 5. Успех: запоминаем кампанию как нашу.
     now = datetime.now(UTC)
-    session.add(Campaign(kt_campaign_id=kt_id, name=full_name, fetched_at=now))
+    ours = Campaign(kt_campaign_id=kt_id, name=full_name, fetched_at=now)
+    session.add(ours)
     journal.status = CreationStatus.CREATED
     session.commit()
     return CreatedCampaign(
-        kt_campaign_id=kt_id, name=full_name, streams=[geo_stream, default_stream]
+        local_id=ours.id, kt_campaign_id=kt_id, name=full_name, streams=[geo_stream, default_stream]
     )
 
 

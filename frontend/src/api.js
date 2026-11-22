@@ -32,3 +32,27 @@ export const createCampaign = (body) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+// ---- редактор ----
+const post = (path, body) =>
+  call(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+export const getCampaigns = () => call('/api/campaigns');
+export const getCampaign = (id) => call(`/api/campaigns/${id}`);
+export const fetchStreams = (id) => post(`/api/campaigns/${id}/fetch`);
+export const addOffer = (streamId, offerId) => post(`/api/streams/${streamId}/offers`, { offer_id: offerId });
+export const removeOffer = (linkId) => post(`/api/stream-offers/${linkId}/remove`);
+export const bringBack = (linkId) => post(`/api/stream-offers/${linkId}/bring-back`);
+export const setPin = (linkId, pinned, share = null) =>
+  call(`/api/stream-offers/${linkId}/pin`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pinned, share }),
+  });
+export const pushStream = (streamId) => post(`/api/streams/${streamId}/push`);
+export const recalculateStream = (streamId) => post(`/api/streams/${streamId}/recalculate`);
+export const cancelStream = (streamId) => post(`/api/streams/${streamId}/cancel`);

@@ -8,7 +8,10 @@
   * Σ закреплённых > 100 — отказ pins_exceed_100;
   * Σ закреплённых = 100 при наличии незакреплённых — они получают 0 и предупреждение;
   * все активные закреплены, а сумма ≠ 100 — считать можно, но отправить нельзя
-    (ensure_pushable, отказ pinned_sum_not_100).
+    (ensure_pushable, отказ pinned_sum_not_100);
+  * и вообще сумма долей активных ≠ 100 — отправить нельзя (ensure_shares_sum, отказ
+    shares_sum_not_100): так бывает после Fetch «кривых» долей (46/53) или когда в жёлтом
+    потоке появилась чужая связка. Лечится явным пересчётом.
 Снятие пина при Remove и ручной ввод доли — дело вызывающего кода; эта функция только считает.
 """
 
@@ -77,3 +80,12 @@ def ensure_pushable(items: Sequence[WeightItem]) -> None:
         total = sum(item.share for item in active)
         if total != TOTAL:
             raise AppError(ErrorCode.PINNED_SUM_NOT_100, 422, {"pinned_sum": total})
+
+
+def ensure_shares_sum(items: Sequence[WeightItem]) -> None:
+    """Push запрещён, если доли активных офферов не дают ровно 100 (кроме потока без активных).
+    Берутся ТЕКУЩИЕ доли items (то, что реально уйдёт в Keitaro), а не пересчитанные."""
+    active = [item for item in items if item.active]
+    total = sum(item.share for item in active)
+    if active and total != TOTAL:
+        raise AppError(ErrorCode.SHARES_SUM_NOT_100, 422, {"sum": total})

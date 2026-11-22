@@ -28,7 +28,18 @@
     "campaign_create_unknown_result": "Keitaro did not confirm whether the campaign {name} was created. Check Keitaro by hand (search for this name) before trying again.",
     "share_invalid": "A share must be a whole number from 0 to 100.",
     "pins_exceed_100": "Pinned shares add up to more than 100%.",
-    "pinned_sum_not_100": "All offers are pinned, but their shares do not add up to 100%. Change a pin before pushing."
+    "pinned_sum_not_100": "All offers are pinned, but their shares do not add up to 100%. Change a pin before pushing.",
+    "campaign_not_found": "This campaign is not in the list.",
+    "stream_not_found": "This stream no longer exists here. Fetch the streams again.",
+    "stream_offer_not_found": "This offer row no longer exists here. Fetch the streams again.",
+    "stream_missing_in_keitaro": "This stream was deleted in Keitaro, so it cannot be changed.",
+    "stream_not_editable": "Offers cannot be edited in this stream.",
+    "offer_already_active": "This offer is already in the stream.",
+    "offer_not_active": "This offer is removed. Bring it back first.",
+    "nothing_to_push": "There is nothing to push in this stream.",
+    "stream_duplicate_offers": "Stream #{kt_stream_id} in Keitaro contains the same offer more than once ({offer_ids}). Fix it in Keitaro, then fetch again.",
+    "push_blocked": "This stream cannot be pushed yet.",
+    "shares_sum_not_100": "The shares of this stream do not add up to 100%. Recalculate them before pushing."
   },
   "create": {
     "title": "New campaign",
@@ -48,6 +59,47 @@
     "submitting": "Creating…",
     "done": "Campaign created",
     "open_in_keitaro": "View in KT",
-    "streams": "Streams"
+    "streams": "Streams",
+    "open_editor": "Open in editor"
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "empty": "No campaigns yet. Create one above.",
+    "open": "Open editor",
+    "loading": "Loading…",
+    "fetched": "fetched {time}"
+  },
+  "editor": {
+    "back": "Back to campaigns",
+    "fetch": "Fetch streams from KT",
+    "fetching": "Fetching…",
+    "view_in_kt": "View in KT",
+    "show_all": "Show all offers",
+    "hide_removed": "Hide removed offers",
+    "no_streams": "No streams loaded yet. Press “Fetch streams from KT”.",
+    "fetched_at": "Fetched: {time}",
+    "stream_id": "stream #{id}",
+    "missing": "Deleted in Keitaro — no actions available",
+    "no_offers": "This stream has no offers; it is shown by name only.",
+    "unpublished": "Unpublished changes",
+    "add_offer": "Add offer",
+    "add_button": "Add",
+    "cancel": "Cancel",
+    "push": "Push",
+    "pushing": "Pushing…",
+    "remove": "Remove",
+    "bring_back": "Bring back",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "pinned": "Pinned",
+    "share_title": "Click to set the share by hand (pins it)",
+    "no_access": "#{id} — no access",
+    "removed": "removed",
+    "preview": "preview",
+    "warning": {
+      "unpinned_get_zero": "Pinned shares take all 100%, so the other offers get 0%."
+    },
+    "share_value": "{value}%",
+    "recalculate": "Recalculate shares"
   }
 }

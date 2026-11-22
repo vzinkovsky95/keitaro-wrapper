@@ -4,7 +4,6 @@ Keitaro подставляет respx (в сеть ничего не уходит
 с откатом. Тела запросов сверяем буквально: это то, что реально уйдёт в Keitaro.
 """
 
-from collections.abc import Iterator
 from datetime import UTC, datetime
 
 import httpx
@@ -15,22 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.keitaro import KeitaroClient, get_keitaro
 from app.main import app
 from app.models import Campaign, CampaignCreation
 from tests.helpers import BASE_PATH, PREFIX, fixture, own_campaign
 
 OFFER_ID = 1001  # вымышленный оффер из tests/fixtures/offers.json
 NEW_ID = 5001  # id «созданной» кампании
-
-
-@pytest.fixture
-def api(client: TestClient, settings: Settings, kt: respx.MockRouter) -> Iterator[TestClient]:
-    kt_client = KeitaroClient(settings)
-    app.dependency_overrides[get_settings] = lambda: settings
-    app.dependency_overrides[get_keitaro] = lambda: kt_client
-    yield client
-    kt_client.close()
 
 
 def mock_reads(kt: respx.MockRouter) -> None:
@@ -85,6 +74,7 @@ def test_creates_campaign_and_two_streams_with_exact_bodies(
     body = response.json()
     assert body["campaign"] == {
         "id": NEW_ID,
+        "local_id": db_session.scalars(select(Campaign)).one().id,
         "name": f"{PREFIX}demo",
         "admin_url": f"https://keitaro.test/admin/#!/campaign/{NEW_ID}/main",
     }
