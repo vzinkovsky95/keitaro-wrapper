@@ -21,6 +21,16 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "not_found"
     HTTP_ERROR = "http_error"  # любая другая HTTP-ошибка (405 и т.п.); статус — в details
     DB_UNAVAILABLE = "db_unavailable"
+    # Ошибки Keitaro: ответ сервера разобран в наш код, текст сервера наружу не идёт
+    KEITARO_UNAUTHORIZED = "keitaro_unauthorized"  # 401: ключ неверный или удалён
+    KEITARO_FORBIDDEN = "keitaro_forbidden"  # 403: у роли ключа нет прав
+    KEITARO_NOT_FOUND = "keitaro_not_found"  # 404
+    KEITARO_REJECTED = "keitaro_rejected"  # прочие 4xx: Keitaro отклонил запрос
+    KEITARO_UNAVAILABLE = "keitaro_unavailable"  # 5xx, таймаут, обрыв связи
+    KEITARO_BAD_RESPONSE = "keitaro_bad_response"  # ответ не того вида, что ждали
+    # Страж записи: кампания не наша (имя без префикса) — запрос в Keitaro не ушёл
+    CAMPAIGN_NOT_OWN = "campaign_not_own"
+    RESOURCE_NOT_WRITABLE = "resource_not_writable"  # для типа ресурса нет правила владения
 
 
 class AppError(Exception):

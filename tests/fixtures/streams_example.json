@@ -1,0 +1,65 @@
+[
+ {
+  "id": 2001,
+  "type": "regular",
+  "name": "GEO - Google",
+  "campaign_id": 1001,
+  "position": 1,
+  "action_options": null,
+  "comments": null,
+  "state": "active",
+  "created_at": "2026-11-21 12:48:09",
+  "action_type": "http",
+  "action_payload": "https://www.google.com/",
+  "schema": "redirect",
+  "collect_clicks": true,
+  "filter_or": false,
+  "weight": 0,
+  "offer_selection": "before_click",
+  "filters": [
+   {
+    "id": 3006065,
+    "stream_id": 2001,
+    "name": "country",
+    "mode": "accept",
+    "payload": "DE",
+    "oid": 3006065
+   }
+  ],
+  "triggers": [],
+  "landings": [],
+  "offers": []
+ },
+ {
+  "id": 2002,
+  "type": "default",
+  "name": "Default - Offer",
+  "campaign_id": 1001,
+  "position": 2,
+  "action_options": null,
+  "comments": null,
+  "state": "active",
+  "created_at": "2026-11-21 12:48:09",
+  "action_type": "http",
+  "action_payload": null,
+  "schema": "landings",
+  "collect_clicks": true,
+  "filter_or": false,
+  "weight": 0,
+  "offer_selection": "before_click",
+  "filters": [],
+  "triggers": [],
+  "landings": [],
+  "offers": [
+   {
+    "id": 3001,
+    "stream_id": 2002,
+    "offer_id": 18813,
+    "state": "active",
+    "share": 100,
+    "created_at": "2026-11-21 12:48:09",
+    "updated_at": "2026-11-21 12:48:09"
+   }
+  ]
+ }
+]

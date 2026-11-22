@@ -8,16 +8,18 @@
 from collections.abc import Iterator
 
 import pytest
+import respx
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import get_session
 from app.main import app
-from tests.helpers import ensure_database
+from tests.helpers import BASE, KEY, PREFIX, ensure_database
 
 
 @pytest.fixture(scope="session")
@@ -52,3 +54,27 @@ def client(db_session: Session) -> Iterator[TestClient]:
     app.dependency_overrides[get_session] = _session
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def settings() -> Settings:
+    """Настройки для тестов клиента: адрес и префикс подменены, чтобы не зависеть от .env."""
+    return get_settings().model_copy(
+        update={
+            "keitaro_api_url": BASE,
+            "keitaro_api_key": SecretStr(KEY),
+            "keitaro_user_agent": "unit-test-agent/1.0",
+            "keitaro_admin_url": "https://keitaro.test/admin",
+            "campaign_prefix": PREFIX,
+            "default_domain_id": 1813,
+            "default_group_id": 10332,
+            "default_traffic_source_id": 836,
+        }
+    )
+
+
+@pytest.fixture
+def kt() -> Iterator[respx.MockRouter]:
+    """Подставной Keitaro: все запросы клиента перехватывает respx, в сеть ничего не уходит."""
+    with respx.mock(base_url=BASE, assert_all_called=False) as router:
+        yield router

@@ -7,6 +7,14 @@
     "validation_error": "Some fields are invalid.",
     "not_found": "Not found.",
     "http_error": "The request could not be processed (HTTP {status}).",
-    "db_unavailable": "The database is unavailable."
+    "db_unavailable": "The database is unavailable.",
+    "keitaro_unauthorized": "Keitaro rejected the API key. Check that the key is still valid.",
+    "keitaro_forbidden": "The API key has no permission for this action in Keitaro.",
+    "keitaro_not_found": "Keitaro could not find the requested item.",
+    "keitaro_rejected": "Keitaro rejected the request (HTTP {status}).",
+    "keitaro_unavailable": "Keitaro is not responding or is closed to this server. Try again later.",
+    "keitaro_bad_response": "Keitaro returned an unexpected response.",
+    "campaign_not_own": "This campaign does not belong to this app, so it cannot be changed.",
+    "resource_not_writable": "Changing this kind of object is not allowed."
   }
 }
