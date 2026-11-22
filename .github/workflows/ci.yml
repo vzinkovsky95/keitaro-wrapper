@@ -35,6 +35,8 @@ jobs:
       DEFAULT_DOMAIN_ID: "1"
       DEFAULT_GROUP_ID: "1"
       DEFAULT_TRAFFIC_SOURCE_ID: "1"
+      GOOGLE_REDIRECT_URL: https://google.test/
+      ALLOW_FORBIDDEN_OFFERS: "false"
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
       POSTGRES_USER: ci

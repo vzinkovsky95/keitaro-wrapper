@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     default_group_id: int
     default_traffic_source_id: int
 
+    google_redirect_url: str
+    allow_forbidden_offers: bool
+
     # Параметры Postgres — единственный источник: адреса баз собираются из них ниже.
     postgres_host: str
     postgres_port: int

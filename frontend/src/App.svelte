@@ -1,10 +1,12 @@
-<!-- Пустая страница-каркас: заголовок из en.json. Настоящие экраны — со следующих итераций. -->
+<!-- Корень фронта: заголовок и форма создания кампании. Редактор появится с итерации 4. -->
 <script>
   import { t } from './i18n.js';
+  import CreateForm from './CreateForm.svelte';
 </script>
 
 <main>
   <h1>{t('app.title')}</h1>
+  <CreateForm />
 </main>
 
 <style>

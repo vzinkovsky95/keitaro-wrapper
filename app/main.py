@@ -19,11 +19,14 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_session
 from app.errors import AppError, ErrorCode, register_error_handlers
+from app.routes import campaigns, dictionaries, offers
 
 
 def create_app(static_dir: Path) -> FastAPI:
     app = FastAPI(title="keitaro-wrapper")
     register_error_handlers(app)
+    for module in (dictionaries, offers, campaigns):
+        app.include_router(module.router)
 
     @app.get("/api/health")
     def health(session: Annotated[Session, Depends(get_session)]) -> dict[str, str]:

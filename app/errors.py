@@ -31,6 +31,14 @@ class ErrorCode(StrEnum):
     # Страж записи: кампания не наша (имя без префикса) — запрос в Keitaro не ушёл
     CAMPAIGN_NOT_OWN = "campaign_not_own"
     RESOURCE_NOT_WRITABLE = "resource_not_writable"  # для типа ресурса нет правила владения
+    # Создаватор кампаний
+    CAMPAIGN_NAME_TAKEN = "campaign_name_taken"  # такая кампания уже есть в нашей таблице
+    GEO_REQUIRED = "geo_required"
+    GEO_INVALID = "geo_invalid"  # details.invalid — список неизвестных кодов стран
+    OFFER_NOT_FOUND = "offer_not_found"  # 404 в Keitaro
+    OFFER_FORBIDDEN = "offer_forbidden"  # 403 в Keitaro и ALLOW_FORBIDDEN_OFFERS=false
+    REFERENCE_NOT_FOUND = "reference_not_found"  # домена/группы/источника нет в Keitaro
+    CAMPAIGN_CREATE_FAILED = "campaign_create_failed"  # сбой на шаге; см. details.rolled_back
 
 
 class AppError(Exception):

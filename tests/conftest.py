@@ -69,6 +69,8 @@ def settings() -> Settings:
             "default_domain_id": 1813,
             "default_group_id": 10332,
             "default_traffic_source_id": 836,
+            "google_redirect_url": "https://google.test/",
+            "allow_forbidden_offers": False,
         }
     )
 

@@ -15,6 +15,36 @@
     "keitaro_unavailable": "Keitaro is not responding or is closed to this server. Try again later.",
     "keitaro_bad_response": "Keitaro returned an unexpected response.",
     "campaign_not_own": "This campaign does not belong to this app, so it cannot be changed.",
-    "resource_not_writable": "Changing this kind of object is not allowed."
+    "resource_not_writable": "Changing this kind of object is not allowed.",
+    "geo_required": "Enter at least one country code.",
+    "geo_invalid": "Unknown country codes: {invalid}.",
+    "offer_not_found": "This offer does not exist in Keitaro.",
+    "offer_forbidden": "You have no access to this offer in Keitaro, so it cannot be added.",
+    "reference_not_found": "The selected {field} does not exist in Keitaro.",
+    "campaign_create_failed": "The campaign could not be created (step: {step}). Nothing was left in Keitaro.",
+    "campaign_create_failed_not_rolled_back": "The campaign could not be created (step: {step}), and the half-created campaign #{kt_campaign_id} could not be removed. Remove it in Keitaro by hand.",
+    "network": "The server is not reachable.",
+    "campaign_name_taken": "A campaign named {name} already exists in this app. Choose another name.",
+    "campaign_create_unknown_result": "Keitaro did not confirm whether the campaign {name} was created. Check Keitaro by hand (search for this name) before trying again."
+  },
+  "create": {
+    "title": "New campaign",
+    "loading": "Loading…",
+    "name": "Name",
+    "name_placeholder": "campaign name",
+    "geo": "Geo",
+    "geo_placeholder": "MX,AU,RO,...",
+    "offer": "Offer",
+    "offer_placeholder": "search by name or enter an offer id",
+    "offer_no_name": "Offer #{id} (name is hidden from your role)",
+    "offer_selected": "Selected: {label}",
+    "domain": "Domain",
+    "group": "Group",
+    "traffic_source": "Traffic source",
+    "submit": "Create",
+    "submitting": "Creating…",
+    "done": "Campaign created",
+    "open_in_keitaro": "View in KT",
+    "streams": "Streams"
   }
 }
