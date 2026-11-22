@@ -1,0 +1,33 @@
+# Стенд: Postgres + приложение. Имя проекта фиксировано — чтобы не пересечься с чужими стеками.
+# Порт базы наружу НЕ публикуется (на сервере 5432 занят другим проектом): db видна только
+# приложению по внутренней сети. Приложение слушает только 127.0.0.1.
+name: keitaro-wrapper
+
+services:
+  db:
+    image: postgres:18
+    container_name: keitaro_wrapper_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    container_name: keitaro_wrapper_app
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT}:8000"
+
+volumes:
+  db_data:

@@ -1,0 +1,60 @@
+"""Коды ошибок API и обработчики, превращающие любую ошибку в JSON.
+
+Формат ответа всегда один: {"error": {"code": "...", "details": {...}}}.
+Текстов для людей бэкенд не пишет — фронт берёт текст по коду из en.json.
+Все коды живут в одном перечислении ErrorCode ниже.
+"""
+
+from enum import StrEnum
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+class ErrorCode(StrEnum):
+    INTERNAL_ERROR = "internal_error"
+    VALIDATION_ERROR = "validation_error"
+    NOT_FOUND = "not_found"
+    HTTP_ERROR = "http_error"  # любая другая HTTP-ошибка (405 и т.п.); статус — в details
+    DB_UNAVAILABLE = "db_unavailable"
+
+
+class AppError(Exception):
+    """Ожидаемая ошибка с кодом; сюда же будут сворачиваться ошибки Keitaro."""
+
+    def __init__(self, code: ErrorCode, status_code: int, details: dict[str, Any] | None = None):
+        super().__init__(code)
+        self.code = code
+        self.status_code = status_code
+        self.details = details or {}
+
+
+def _response(code: ErrorCode, status_code: int, details: dict[str, Any]) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": {"code": code.value, "details": jsonable_encoder(details)}},
+    )
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AppError)
+    async def _app_error(_: Request, exc: AppError) -> JSONResponse:
+        return _response(exc.code, exc.status_code, exc.details)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        return _response(ErrorCode.VALIDATION_ERROR, 422, {"errors": exc.errors()})
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        if exc.status_code == 404:
+            return _response(ErrorCode.NOT_FOUND, 404, {})
+        return _response(ErrorCode.HTTP_ERROR, exc.status_code, {"status": exc.status_code})
+
+    @app.exception_handler(Exception)
+    async def _unexpected(_: Request, __: Exception) -> JSONResponse:
+        return _response(ErrorCode.INTERNAL_ERROR, 500, {})

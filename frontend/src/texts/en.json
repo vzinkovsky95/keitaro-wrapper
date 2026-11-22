@@ -1,0 +1,12 @@
+{
+  "app": {
+    "title": "Keitaro wrapper"
+  },
+  "errors": {
+    "internal_error": "Something went wrong on the server.",
+    "validation_error": "Some fields are invalid.",
+    "not_found": "Not found.",
+    "http_error": "The request could not be processed (HTTP {status}).",
+    "db_unavailable": "The database is unavailable."
+  }
+}

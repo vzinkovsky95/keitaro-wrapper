@@ -1,0 +1,23 @@
+# Многоступенчатая сборка: сначала фронт (Node), потом образ приложения (Python).
+# Node в итоговый образ не попадает — от него остаётся только собранная статика.
+FROM node:24-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Dev-зависимости (pytest, ruff) тоже ставим: тесты гоняются в этом же образе.
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY pyproject.toml alembic.ini ./
+COPY app ./app
+COPY migrations ./migrations
+COPY tests ./tests
+COPY --from=frontend /frontend/dist ./static
+
+# Миграции накатываются при каждом старте, потом поднимается сервер.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

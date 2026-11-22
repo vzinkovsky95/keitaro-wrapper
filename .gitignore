@@ -1,0 +1,18 @@
+# Секреты и локальная конфигурация
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Фронт
+node_modules/
+frontend/dist/
+
+# Редакторы и ОС
+.vscode/
+.idea/
+.DS_Store
