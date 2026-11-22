@@ -38,6 +38,10 @@ class ErrorCode(StrEnum):
     OFFER_NOT_FOUND = "offer_not_found"  # 404 в Keitaro
     OFFER_FORBIDDEN = "offer_forbidden"  # 403 в Keitaro и ALLOW_FORBIDDEN_OFFERS=false
     REFERENCE_NOT_FOUND = "reference_not_found"  # домена/группы/источника нет в Keitaro
+    # Расчёт долей (app/weights.py)
+    SHARE_INVALID = "share_invalid"  # доля вне 0..100
+    PINS_EXCEED_100 = "pins_exceed_100"  # сумма закреплённых долей больше 100
+    PINNED_SUM_NOT_100 = "pinned_sum_not_100"  # все активные закреплены, а сумма не 100
     CAMPAIGN_CREATE_FAILED = "campaign_create_failed"  # сбой на шаге; см. details.rolled_back
 
 

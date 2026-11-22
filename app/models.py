@@ -1,17 +1,42 @@
-"""Таблицы базы: создатель кампаний.
+"""Таблицы базы.
 
-campaigns          — наши кампании: id в Keitaro, имя, когда создана и когда мы
+Создатель кампаний (итерация 2):
+campaigns          — наши кампании: id в Keitaro, уникальное имя, когда создана и когда мы
                      последний раз тянули её потоки (fetched_at).
 campaign_creations — журнал попыток создания. Строка пишется ДО первой записи в Keitaro и
                      обновляется по ходу, поэтому после сбоя (или падения самого приложения)
                      видно, что было создано и убрано ли: status=started без финала — повод
                      посмотреть в Keitaro, не осталась ли «сирота»-кампания.
+
+Редактор (итерация 3):
+streams       — потоки наших кампаний; kt_snapshot хранит ответ Keitaro целиком (на момент
+                последнего Fetch/Push) для контрольного чтения; kt_missing_at — когда Fetch
+                увидел, что потока в Keitaro больше нет.
+offers        — кэш офферов: название может быть пустым (роль песочницы видит один оффер);
+                известное название пустым не затираем.
+stream_offers — связки «поток–оффер» в модели «опубликовано vs желаемое»: published_* —
+                что сейчас в Keitaro (по последнему Fetch/Push), desired_* и pinned — что
+                хотим мы. Жёлтый цвет — расхождение половин; он вычисляется (app/states.py),
+                а не хранится. Инварианты держат CHECK-ограничения прямо в базе.
 """
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, String, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    false,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -30,6 +55,8 @@ class CreationStatus(StrEnum):
 
 class Campaign(Base):
     __tablename__ = "campaigns"
+    # Имя уникально: два одновременных запроса с одним именем не создадут дубль.
+    __table_args__ = (UniqueConstraint("name", name="uq_campaigns_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kt_campaign_id: Mapped[int] = mapped_column(BigInteger, unique=True)
@@ -50,3 +77,59 @@ class CampaignCreation(Base):
     kt_campaign_id: Mapped[int | None] = mapped_column(BigInteger)
     failed_step: Mapped[str | None] = mapped_column(String)
     error_code: Mapped[str | None] = mapped_column(String)
+
+
+class Stream(Base):
+    __tablename__ = "streams"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(ForeignKey("campaigns.id", ondelete="CASCADE"))
+    kt_stream_id: Mapped[int] = mapped_column(BigInteger, unique=True)
+    name: Mapped[str] = mapped_column(String)
+    type: Mapped[str] = mapped_column(String)  # regular | default | forced
+    position: Mapped[int] = mapped_column(Integer)
+    kt_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    kt_missing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Offer(Base):
+    __tablename__ = "offers"
+
+    kt_offer_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    name: Mapped[str | None] = mapped_column(String)
+    preview_path: Mapped[str | None] = mapped_column(String)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class StreamOffer(Base):
+    __tablename__ = "stream_offers"
+    __table_args__ = (
+        UniqueConstraint("stream_id", "kt_offer_id", name="uq_stream_offers_stream_offer"),
+        # published_state и published_share пусты или заполнены только вместе
+        CheckConstraint(
+            "(published_state IS NULL) = (published_share IS NULL)", name="ck_published_pair"
+        ),
+        CheckConstraint("published_state IN ('active', 'disabled')", name="ck_published_state"),
+        CheckConstraint("desired_share BETWEEN 0 AND 100", name="ck_desired_share_range"),
+        # убранный (серый) оффер имеет долю 0
+        CheckConstraint("desired_active OR desired_share = 0", name="ck_removed_share_zero"),
+        # закреплять можно только активный оффер (Remove снимает пин)
+        CheckConstraint("NOT pinned OR desired_active", name="ck_pinned_only_active"),
+    )
+
+    # id растёт в порядке добавления: по нему раздаётся остаток доли (34/33/33)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    stream_id: Mapped[int] = mapped_column(ForeignKey("streams.id", ondelete="CASCADE"))
+    kt_offer_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("offers.kt_offer_id"))
+
+    # --- опубликовано: что сейчас в Keitaro (пусто = связки там нет) ---
+    kt_link_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    published_state: Mapped[str | None] = mapped_column(String)  # active | disabled
+    published_share: Mapped[int | None] = mapped_column(Integer)
+
+    # --- желаемое: что хотим мы ---
+    desired_active: Mapped[bool] = mapped_column(Boolean)  # False = серый (removed)
+    desired_share: Mapped[int] = mapped_column(Integer)
+    pinned: Mapped[bool] = mapped_column(Boolean, server_default=false())

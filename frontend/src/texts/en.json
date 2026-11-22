@@ -25,7 +25,10 @@
     "campaign_create_failed_not_rolled_back": "The campaign could not be created (step: {step}), and the half-created campaign #{kt_campaign_id} could not be removed. Remove it in Keitaro by hand.",
     "network": "The server is not reachable.",
     "campaign_name_taken": "A campaign named {name} already exists in this app. Choose another name.",
-    "campaign_create_unknown_result": "Keitaro did not confirm whether the campaign {name} was created. Check Keitaro by hand (search for this name) before trying again."
+    "campaign_create_unknown_result": "Keitaro did not confirm whether the campaign {name} was created. Check Keitaro by hand (search for this name) before trying again.",
+    "share_invalid": "A share must be a whole number from 0 to 100.",
+    "pins_exceed_100": "Pinned shares add up to more than 100%.",
+    "pinned_sum_not_100": "All offers are pinned, but their shares do not add up to 100%. Change a pin before pushing."
   },
   "create": {
     "title": "New campaign",
