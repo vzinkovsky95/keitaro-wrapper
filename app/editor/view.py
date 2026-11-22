@@ -14,9 +14,9 @@ from app.config import Settings
 from app.editor.links import ensure_can_push, halves, stream_is_dirty, weight_items
 from app.editor.ops import is_editable
 from app.editor.store import links_of, streams_of
-from app.errors import AppError
+from app.errors import AppError, ErrorCode
 from app.models import Campaign, Offer, Stream, StreamOffer
-from app.states import link_is_dirty, stream_color
+from app.states import has_unfetched_changes, link_is_dirty, stream_color
 from app.weights import distribute
 
 
@@ -62,6 +62,8 @@ def _offer_view(link: StreamOffer, offer: Offer, origin: str) -> dict[str, Any]:
 
 def stream_view(session: Session, stream: Stream, settings: Settings) -> dict[str, Any]:
     links = links_of(session, stream)
+    fetched_at = session.get(Campaign, stream.campaign_id).fetched_at
+    changed_in_keitaro = has_unfetched_changes(stream.kt_changed_at, fetched_at)
     offers = {o.kt_offer_id: o for o in session.scalars(select(Offer))}
     origin = _site_origin(settings.keitaro_admin_url)
 
@@ -76,6 +78,9 @@ def stream_view(session: Session, stream: Stream, settings: Settings) -> dict[st
     except AppError as exc:
         push_error = exc.code.value
 
+    # Конфликт или чужая правка: сначала Fetch (черновик при этом сохранится).
+    if changed_in_keitaro:
+        push_error = ErrorCode.STREAM_CHANGED_IN_KEITARO.value
     dirty = stream_is_dirty(links)
     editable = is_editable(stream)
     missing = stream.kt_missing_at is not None
@@ -87,7 +92,12 @@ def stream_view(session: Session, stream: Stream, settings: Settings) -> dict[st
         "position": stream.position,
         "missing": missing,
         "editable": editable and not missing,
-        "color": stream_color([halves(link) for link in links]).value,
+        "color": stream_color(
+            [halves(link) for link in links],
+            kt_changed_at=stream.kt_changed_at,
+            fetched_at=fetched_at,
+        ).value,
+        "changed_in_keitaro": changed_in_keitaro,
         "can_push": dirty and editable and not missing and push_error is None,
         "push_error": push_error,
         "warnings": warnings,

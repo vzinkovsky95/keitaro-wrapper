@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.editor import fetch, ops, push, store, view
+from app.editor import check, fetch, ops, push, store, view
 from app.keitaro import KeitaroClient, get_keitaro
 
 router = APIRouter(prefix="/api")
@@ -45,6 +45,14 @@ def get_campaign(campaign_id: int, session: Db, settings: Cfg) -> dict[str, Any]
 def fetch_streams(campaign_id: int, session: Db, settings: Cfg, kt: Kt) -> dict[str, Any]:
     campaign = store.get_campaign(session, campaign_id)
     fetch.fetch_campaign(kt, session, campaign)
+    return view.campaign_view(session, campaign, settings)
+
+
+@router.post("/campaigns/{campaign_id}/check")
+def check_for_changes(campaign_id: int, session: Db, settings: Cfg, kt: Kt) -> dict[str, Any]:
+    """Контрольное чтение при открытии: один GET потоков кампании, расхождения только помечаются."""
+    campaign = store.get_campaign(session, campaign_id)
+    check.check_campaign(kt, session, campaign)
     return view.campaign_view(session, campaign, settings)
 
 

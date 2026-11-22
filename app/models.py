@@ -11,7 +11,8 @@ campaign_creations — журнал попыток создания. Строк�
 Редактор (итерация 3):
 streams       — потоки наших кампаний; kt_snapshot хранит ответ Keitaro целиком (на момент
                 последнего Fetch/Push) для контрольного чтения; kt_missing_at — когда Fetch
-                увидел, что потока в Keitaro больше нет.
+                увидел, что потока в Keitaro больше нет; kt_changed_at — когда контрольное чтение
+                нашло расхождение со снимком (основа синего цвета).
 offers        — кэш офферов: название может быть пустым (роль песочницы видит один оффер);
                 известное название пустым не затираем.
 stream_offers — связки «поток–оффер» в модели «опубликовано vs желаемое»: published_* —
@@ -91,6 +92,10 @@ class Stream(Base):
     position: Mapped[int] = mapped_column(Integer)
     kt_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     kt_missing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Когда мы убедились, что поток в Keitaro отличается от снимка (контрольное чтение).
+    # Синий цвет: kt_changed_at > campaigns.fetched_at; Fetch двигает fetched_at вперёд и
+    # тем самым гасит синий. В итерации 7 то же поле будет писать сигнал расширения браузера.
+    kt_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Offer(Base):

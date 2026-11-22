@@ -39,7 +39,8 @@
     "nothing_to_push": "There is nothing to push in this stream.",
     "stream_duplicate_offers": "Stream #{kt_stream_id} in Keitaro contains the same offer more than once ({offer_ids}). Fix it in Keitaro, then fetch again.",
     "push_blocked": "This stream cannot be pushed yet.",
-    "shares_sum_not_100": "The shares of this stream do not add up to 100%. Recalculate them before pushing."
+    "shares_sum_not_100": "The shares of this stream do not add up to 100%. Recalculate them before pushing.",
+    "stream_changed_in_keitaro": "This stream was changed in Keitaro after the last fetch. Press “Fetch streams from KT” (your unpublished changes here are kept), review, and push again."
   },
   "create": {
     "title": "New campaign",
@@ -100,6 +101,9 @@
       "unpinned_get_zero": "Pinned shares take all 100%, so the other offers get 0%."
     },
     "share_value": "{value}%",
-    "recalculate": "Recalculate shares"
+    "recalculate": "Recalculate shares",
+    "checking": "Checking Keitaro for changes…",
+    "changed_in_keitaro": "Changed in Keitaro",
+    "conflict": "Conflict: changed in Keitaro and here"
   }
 }

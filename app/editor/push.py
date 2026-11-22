@@ -7,12 +7,13 @@ disabled-связки не отправляются. Отправить можн
 Заменяет ли PUT список офферов целиком — выяснится замером
 (итерация 4, живая часть); код рассчитан на «заменяет» и после Push перечитывает поток.
 После успеха опубликованное := то, что Keitaro вернул на повторном чтении.
-Запросы: 2 GET стража (поток, его кампания), PUT, 1 GET потока.
+Запросы: 1 GET контрольного чтения, 2 GET стража (поток, его кампания), PUT, 1 GET потока.
 """
 
 from sqlalchemy.orm import Session
 
 from app.db import transaction
+from app.editor.check import check_before_push
 from app.editor.links import ensure_can_push, parse_links, stream_is_dirty, sync_published
 from app.editor.ops import require_editable
 from app.editor.store import get_stream, links_of
@@ -28,6 +29,8 @@ def push_stream(kt: KeitaroClient, session: Session, stream_id: int) -> Stream:
     if not stream_is_dirty(links):
         raise AppError(ErrorCode.NOTHING_TO_PUSH, 409, {"stream_id": stream.id})
     ensure_can_push(links)
+    # Поток изменили в Keitaro после Fetch? Тогда отказ, и PUT не уходит.
+    check_before_push(kt, session, stream)
 
     offers = [
         {"offer_id": link.kt_offer_id, "state": "active", "share": link.desired_share}

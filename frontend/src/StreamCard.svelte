@@ -1,6 +1,7 @@
 <!--
-  Карточка потока. Цвет рамки показывает состояние: жёлтый — есть неотправленное, серый —
-  поток удалён в Keitaro. Поток без офферов показывается только именем. Кнопки Push/Cancel
+  Карточка потока. Цвет рамки показывает состояние: жёлтый — есть неотправленное, синий — поток
+  изменили в Keitaro (нужен Fetch), оранжевый — и то и другое (конфликт, Push заблокирован),
+  серый — поток удалён в Keitaro. Поток без офферов показывается только именем. Кнопки Push/Cancel
   активны, пока поток жёлтый; сервер возвращает can_push и причину отказа (push_error).
 -->
 <script>
@@ -45,11 +46,22 @@
   }
 </script>
 
-<section class:yellow class:missing={stream.missing}>
+<section
+  class:yellow={stream.color === 'yellow'}
+  class:blue={stream.color === 'blue'}
+  class:orange={stream.color === 'orange'}
+  class:missing={stream.missing}
+>
   <header>
     <strong>{stream.name}</strong>
     <small>{t('editor.stream_id', { id: stream.kt_stream_id })}</small>
-    {#if yellow}<span class="badge">{t('editor.unpublished')}</span>{/if}
+    {#if stream.color === 'orange'}
+      <span class="badge conflict">{t('editor.conflict')}</span>
+    {:else if stream.color === 'blue'}
+      <span class="badge blue-badge">{t('editor.changed_in_keitaro')}</span>
+    {:else if yellow}
+      <span class="badge">{t('editor.unpublished')}</span>
+    {/if}
   </header>
 
   {#if stream.missing}
@@ -100,7 +112,7 @@
       >
         {busy ? t('editor.pushing') : t('editor.push')}
       </button>
-      {#if yellow && stream.push_error}
+      {#if stream.push_error && (yellow || stream.changed_in_keitaro)}
         <span class="error">{errorText({ code: stream.push_error, details: {} })}</span>
         {#if stream.push_error === 'shares_sum_not_100'}
           <button type="button" onclick={() => run(() => recalculateStream(stream.id))} disabled={locked}>
@@ -119,9 +131,13 @@
 <style>
   section { border: 1px solid #ccc; border-left-width: 6px; padding: 8px 12px; margin: 12px 0; background: #fff; }
   section.yellow { border-color: #c9a400; background: #fff8d6; }
+  section.blue { border-color: #2f7fd8; background: #e6f1ff; }
+  section.orange { border-color: #e07a1f; background: #ffe9d2; }
   section.missing { border-color: #999; background: #eee; color: #777; }
   header { display: flex; align-items: baseline; gap: 10px; }
   small, .muted { color: #666; }
+  .badge.blue-badge { background: #2f7fd8; }
+  .badge.conflict { background: #e07a1f; }
   .badge { background: #c9a400; color: #fff; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
   ul { margin: 6px 0; padding: 0; }
   .add { display: flex; align-items: center; gap: 8px; margin-top: 8px; }

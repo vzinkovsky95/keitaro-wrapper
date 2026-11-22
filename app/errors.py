@@ -53,6 +53,7 @@ class ErrorCode(StrEnum):
     OFFER_NOT_ACTIVE = "offer_not_active"  # убранному офферу нельзя ни закрепить, ни убрать
     NOTHING_TO_PUSH = "nothing_to_push"  # поток не жёлтый — отправлять нечего
     STREAM_DUPLICATE_OFFERS = "stream_duplicate_offers"  # в потоке Keitaro оффер дважды
+    STREAM_CHANGED_IN_KEITARO = "stream_changed_in_keitaro"  # со времени Fetch поток изменили
     CAMPAIGN_CREATE_FAILED = "campaign_create_failed"  # сбой на шаге; см. details.rolled_back
 
 

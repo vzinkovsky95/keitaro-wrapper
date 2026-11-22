@@ -5,7 +5,7 @@
 <script>
   import { onMount } from 'svelte';
   import { t, errorText } from './i18n.js';
-  import { getCampaign, fetchStreams } from './api.js';
+  import { getCampaign, checkCampaign, fetchStreams } from './api.js';
   import { link } from './router.svelte.js';
   import StreamCard from './StreamCard.svelte';
 
@@ -15,12 +15,24 @@
   let error = $state(null);
   let busy = $state(false);
   let showAll = $state(false);
+  let checking = $state(false);
 
+  // Сначала быстро показываем сохранённое, потом контрольное чтение (один запрос к Keitaro):
+  // потоки, изменённые в Keitaro, только помечаются — подтягивает их кнопка Fetch.
   onMount(async () => {
     try {
       data = await getCampaign(campaignId);
     } catch (e) {
       error = e;
+      return;
+    }
+    checking = true;
+    try {
+      data = await checkCampaign(campaignId);
+    } catch (e) {
+      error = e;
+    } finally {
+      checking = false;
     }
   });
 
@@ -56,6 +68,7 @@
       {showAll ? t('editor.hide_removed') : t('editor.show_all')}
     </label>
     <small>{t('editor.fetched_at', { time: new Date(data.campaign.fetched_at).toLocaleString() })}</small>
+    {#if checking}<small>{t('editor.checking')}</small>{/if}
   </div>
 
   {#if data.streams.length === 0}

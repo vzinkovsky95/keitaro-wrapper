@@ -6,6 +6,7 @@
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 import respx
@@ -20,7 +21,9 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.keitaro import KeitaroClient, get_keitaro
 from app.main import app
+from app.models import Campaign
 from tests.helpers import BASE, KEY, PREFIX, ensure_database
+from tests.world import KT_ID, World
 
 
 @pytest.fixture(scope="session")
@@ -90,3 +93,11 @@ def api(client: TestClient, settings: Settings, kt: respx.MockRouter) -> Iterato
     app.dependency_overrides[get_keitaro] = lambda: kt_client
     yield client
     kt_client.close()
+
+
+@pytest.fixture
+def world(api: TestClient, kt: respx.MockRouter, db_session: Session) -> World:
+    campaign = Campaign(kt_campaign_id=KT_ID, name="test_unit_editor", fetched_at=datetime.now(UTC))
+    db_session.add(campaign)
+    db_session.commit()
+    return World(api, kt, campaign, db_session)
