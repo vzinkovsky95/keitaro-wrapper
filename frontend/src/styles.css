@@ -1,0 +1,124 @@
+/*
+  Стили — из одного места: палитра и отступы переменными, базовый вид кнопок, полей, списков,
+  ссылок и плашек. В компонентах — только раскладка своего блока и ссылки на эти переменные.
+*/
+:root {
+  /* тексты */
+  --text: #1d1d1f;
+  --text-muted: #666;
+  --text-faint: #888; /* убранный оффер, удалённый поток */
+  --text-on-color: #fff;
+
+  /* поверхности и рамки */
+  --bg: #fff;
+  --bg-muted: #eee;
+  --bg-hover: #eef;
+  --border: #ccc;
+  --border-strong: #889;
+
+  /* действия */
+  --link: #1f5fbf;
+  --primary-bg: #bcd2f5;
+  --selected-bg: #dbe7ff;
+
+  /* состояния потока */
+  --yellow: #c9a400;
+  --yellow-bg: #fff8d6;
+  --blue: #2f7fd8;
+  --blue-bg: #e6f1ff;
+  --orange: #e07a1f;
+  --orange-bg: #ffe9d2;
+
+  /* сообщения */
+  --error: #b00020;
+  --error-bg: #fdecef;
+  --warning: #8a5a00;
+  --warning-bg: #fdf3e1;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius: 4px;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+a {
+  color: var(--link);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: var(--space-1) var(--space-3);
+}
+
+input {
+  padding-inline: var(--space-2);
+}
+
+button {
+  cursor: pointer;
+  background: var(--bg-muted);
+}
+
+button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* главная кнопка экрана: Create, Push, New campaign */
+button.primary,
+button.primary:hover:not(:disabled) {
+  background: var(--primary-bg);
+}
+
+/* включённый переключатель (пин) */
+button.on {
+  background: var(--selected-bg);
+}
+
+/* пункт выпадающей подсказки: без рамки, на всю ширину */
+button.plain {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.error,
+.warning {
+  padding: var(--space-1) var(--space-2);
+  margin: var(--space-1) 0;
+  border-radius: var(--radius);
+}
+
+.error {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+}

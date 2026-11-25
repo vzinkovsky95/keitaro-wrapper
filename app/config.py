@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(extra="ignore")
 
     static_dir: str
+    log_level: str  # DEBUG | INFO | WARNING | ERROR
 
     keitaro_api_url: str
     keitaro_admin_url: str
@@ -24,6 +25,8 @@ class Settings(BaseSettings):
     keitaro_user_agent: str
     keitaro_connect_timeout: float
     keitaro_read_timeout: float
+    keitaro_page_size: int  # сколько кампаний просить за один GET /campaigns
+    offers_cache_ttl: float  # сколько секунд держать список офферов в памяти
 
     campaign_prefix: str
     default_domain_id: int
@@ -31,7 +34,6 @@ class Settings(BaseSettings):
     default_traffic_source_id: int
 
     google_redirect_url: str
-    allow_forbidden_offers: bool
 
     # Параметры Postgres — единственный источник: адреса баз собираются из них ниже.
     postgres_host: str

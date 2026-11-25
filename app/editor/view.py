@@ -35,7 +35,7 @@ def campaign_summary(campaign: Campaign, settings: Settings) -> dict[str, Any]:
         "id": campaign.id,
         "kt_campaign_id": campaign.kt_campaign_id,
         "name": campaign.name,
-        "fetched_at": campaign.fetched_at.isoformat(),
+        "fetched_at": campaign.fetched_at.isoformat() if campaign.fetched_at else None,
         "admin_url": campaign_admin_url(settings, campaign.kt_campaign_id),
     }
 
@@ -49,7 +49,7 @@ def _offer_view(link: StreamOffer, offer: Offer, origin: str) -> dict[str, Any]:
     return {
         "id": link.id,
         "offer_id": link.kt_offer_id,
-        "name": offer.name,  # None — роль не видит оффер: фронт покажет «#id — нет доступа»
+        "name": offer.name,  # None — названия нет (скрыт или удалён): фронт скажет об этом
         "preview_url": f"{origin}{offer.preview_path}" if offer.preview_path else None,
         "active": link.desired_active,
         "share": link.desired_share,

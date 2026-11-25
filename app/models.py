@@ -1,8 +1,10 @@
 """Таблицы базы.
 
 Создатель кампаний (итерация 2):
-campaigns          — наши кампании: id в Keitaro, уникальное имя, когда создана и когда мы
-                     последний раз тянули её потоки (fetched_at).
+campaigns          — наши кампании (созданы обёрткой или импортированы из Keitaro): id в
+                     Keitaro (он и определяет кампанию; имена могут повторяться), имя, когда
+                     заведена у нас и когда мы последний раз тянули её потоки (fetched_at;
+                     пусто — ещё ни разу).
 campaign_creations — журнал попыток создания. Строка пишется ДО первой записи в Keitaro и
                      обновляется по ходу, поэтому после сбоя (или падения самого приложения)
                      видно, что было создано и убрано ли: status=started без финала — повод
@@ -13,7 +15,7 @@ streams       — потоки наших кампаний; kt_snapshot хран
                 последнего Fetch/Push) для контрольного чтения; kt_missing_at — когда Fetch
                 увидел, что потока в Keitaro больше нет; kt_changed_at — когда контрольное чтение
                 нашло расхождение со снимком (основа синего цвета).
-offers        — кэш офферов: название может быть пустым (роль песочницы видит один оффер);
+offers        — кэш офферов: название может быть пустым (оффер скрыт от роли или удалён);
                 известное название пустым не затираем.
 stream_offers — связки «поток–оффер» в модели «опубликовано vs желаемое»: published_* —
                 что сейчас в Keitaro (по последнему Fetch/Push), kt_link_id — id связки в
@@ -57,14 +59,12 @@ class CreationStatus(StrEnum):
 
 class Campaign(Base):
     __tablename__ = "campaigns"
-    # Имя уникально: два одновременных запроса с одним именем не создадут дубль.
-    __table_args__ = (UniqueConstraint("name", name="uq_campaigns_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kt_campaign_id: Mapped[int] = mapped_column(BigInteger, unique=True)
     name: Mapped[str] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CampaignCreation(Base):

@@ -6,10 +6,17 @@
     у жёлтого потока черновик не трогаем;
   * поток без офферов сохраняется просто строкой со снимком, содержимое не разбираем;
   * потока в Keitaro больше нет — строка остаётся, kt_missing_at = момент, когда это увидели;
-  * один и тот же оффер дважды в потоке — ошибка stream_duplicate_offers, ничего не сохраняем.
-Запросы в Keitaro: потоки кампании (1 GET) и список офферов для кэша названий (1 GET).
+  * один и тот же оффер дважды в потоке — ошибка stream_duplicate_offers, ничего не сохраняем;
+  * у нежёлтого потока пин снимается, если долю закреплённого оффера изменили в Keitaro
+    (см. sync_published).
+Запросы в Keitaro: потоки кампании (1 GET) и, только если список офферов в памяти устарел
+или в нём нет какого-то оффера из потоков, список офферов для названий (ещё 1 GET).
+
+first_fetch — тот же Fetch для только что заведённой кампании (создаватор, импорт): сбой не
+отменяет кампанию, а возвращается кодом.
 """
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -18,15 +25,19 @@ from sqlalchemy.orm import Session
 from app.db import transaction
 from app.editor.links import parse_links, stream_is_dirty, sync_published
 from app.editor.store import ensure_offer, links_of, streams_of
+from app.errors import AppError, ErrorCode
 from app.keitaro import KeitaroClient
 from app.models import Campaign, Stream
+
+logger = logging.getLogger(__name__)
 
 
 def fetch_campaign(kt: KeitaroClient, session: Session, campaign: Campaign) -> None:
     kt_streams = kt.streams.of_campaign(campaign.kt_campaign_id)
-    visible_offers = kt.offers.all()
     # Разбор до записи в базу: ошибка (дубль, кривой ответ) не оставит наполовину обновлённого.
     parsed = {kt_stream["id"]: parse_links(kt_stream) for kt_stream in kt_streams}
+    used_offers = {offer_id for links in parsed.values() for _, offer_id, _, _ in links}
+    visible_offers = kt.offers.all(used_offers)
 
     now = datetime.now(UTC)
     with transaction(session):
@@ -50,6 +61,21 @@ def fetch_campaign(kt: KeitaroClient, session: Session, campaign: Campaign) -> N
             if gone.kt_missing_at is None:
                 gone.kt_missing_at = now
         campaign.fetched_at = now
+
+
+def first_fetch(kt: KeitaroClient, session: Session, campaign: Campaign) -> str | None:
+    """Обычный Fetch сразу после заведения кампании. None — всё загружено, иначе код ошибки:
+    кампания остаётся (fetched_at пуст), потоки подтянет кнопка Fetch."""
+    try:
+        fetch_campaign(kt, session, campaign)
+    except AppError as exc:
+        logger.warning("first fetch failed campaign=%s code=%s", campaign.id, exc.code.value)
+        return exc.code.value
+    except Exception:  # кампания уже есть: ответ «ошибка сервера» здесь только запутал бы
+        session.rollback()
+        logger.exception("first fetch failed campaign=%s", campaign.id)
+        return ErrorCode.INTERNAL_ERROR.value
+    return None
 
 
 def _update_stream(stream: Stream, kt_stream: dict[str, Any]) -> None:

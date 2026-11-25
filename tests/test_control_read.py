@@ -1,17 +1,15 @@
-"""Контрольное чтение: перед Push и при открытии редактора. Всё на моке Keitaro.
+"""Контрольное чтение перед Push. Всё на моке Keitaro.
 
 Главное: поток изменили в Keitaro между Fetch и Push → Push отклонён, PUT не ушёл, ничего
-не затёрто; при открытии расхождения только помечаются (синий/оранжевый), сами не подтягиваются.
+не затёрто; поток помечается (оранжевый, без черновика — синий), пока не нажмут Fetch.
 """
 
 import copy
 from typing import Any
 
 import httpx
-from sqlalchemy import select
 
-from app.models import Stream
-from tests.world import DEFAULT_ID, GEO_ID, KT_ID, A, B, World, error_code, kt_link, kt_streams
+from tests.world import DEFAULT_ID, KT_ID, A, B, World, error_code, kt_link, kt_streams
 
 COUNTRY_DE = [{"name": "country", "mode": "accept", "payload": ["DE"]}]
 
@@ -38,9 +36,6 @@ def calls(world: World) -> list[str]:
 def yellow_stream(world: World) -> None:
     world.fetch(kt_link(1, A, 100))
     world.add(B)  # черновик: A 50 / B 50 — поток жёлтый
-
-
-# ====================== перед Push ======================
 
 
 def test_push_is_refused_when_the_stream_was_changed_in_keitaro_after_fetch(world: World) -> None:
@@ -166,103 +161,41 @@ def test_push_makes_exactly_five_keitaro_requests(world: World) -> None:
     ]
 
 
-# ====================== при открытии ======================
+# ====================== пометка после отказа ======================
 
 
-def check(world: World) -> httpx.Response:
-    return world.api.post(f"/api/campaigns/{world.campaign.id}/check")
+def refused_push(world: World, **changes: Any) -> None:
+    yellow_stream(world)
+    world.default_stream.respond(200, json=changed_default(world, **changes))
+    assert error_code(world.push()) == "stream_changed_in_keitaro"
 
 
-def default_of(data: dict[str, Any]) -> dict[str, Any]:
-    return next(s for s in data["streams"] if s["kt_stream_id"] == DEFAULT_ID)
+def test_cancel_after_a_refusal_leaves_the_stream_blue_until_fetch(world: World) -> None:
+    refused_push(world, filters=COUNTRY_DE)
+    world.cancel()
+    stream = world.stream()
+    assert (stream["color"], stream["changed_in_keitaro"], stream["can_push"]) == (
+        "blue",
+        True,
+        False,
+    )
+    world.fetch(streams=keitaro_changed_stream(world, filters=COUNTRY_DE))
+    assert world.stream()["color"] == "white"
 
 
-def test_open_check_costs_one_request_for_all_streams(world: World) -> None:
+def test_mark_is_cleared_when_push_finds_keitaro_matching_the_snapshot_again(
+    world: World,
+) -> None:
+    refused_push(world, position=5)
+    snapshot = world.keitaro_streams[1]  # кто-то откатил правку
+    world.put.respond(200, json={})
+    world.keitaro_answers_after_push({**snapshot, "offers": [kt_link(1, A, 50), kt_link(7, B, 50)]})
+    response = world.push()
+    assert (response.status_code, response.json()["color"]) == (200, "white")
+
+
+def test_opening_the_editor_makes_no_keitaro_requests(world: World) -> None:
     world.fetch(kt_link(1, A, 100))
     before = len(world.kt.calls)
-    data = check(world).json()
-    assert calls(world)[before:] == [f"GET /campaigns/{KT_ID}/streams"]
-    assert [s["color"] for s in data["streams"]] == ["white", "white"]
-
-
-def test_open_check_marks_a_changed_stream_blue_but_does_not_apply_it(world: World) -> None:
-    world.fetch(kt_link(1, A, 100))
-    world.streams.respond(200, json=keitaro_changed_stream(world, filters=COUNTRY_DE))
-
-    data = check(world).json()
-
-    changed, untouched = (
-        default_of(data),
-        next(s for s in data["streams"] if s["kt_stream_id"] == GEO_ID),
-    )
-    assert (changed["color"], changed["changed_in_keitaro"]) == ("blue", True)
-    assert (changed["can_push"], changed["push_error"]) == (False, "stream_changed_in_keitaro")
-    assert untouched["color"] == "white"
-    stored = world.session.scalars(select(Stream).where(Stream.kt_stream_id == DEFAULT_ID)).one()
-    assert stored.kt_snapshot["filters"] == []  # снимок прежний: подтягивает только Fetch
-    assert world.shares() == {A: 100}
-
-
-def test_open_check_on_a_yellow_stream_gives_orange(world: World) -> None:
-    yellow_stream(world)
-    world.streams.respond(200, json=keitaro_changed_stream(world, position=3))
-    stream = default_of(check(world).json())
-    assert (stream["color"], stream["can_push"]) == ("orange", False)
-    assert world.shares() == {A: 50, B: 50}  # черновик цел
-
-
-def test_mark_does_not_move_on_repeated_checks(world: World) -> None:
-    world.fetch(kt_link(1, A, 100))
-    world.streams.respond(200, json=keitaro_changed_stream(world, position=3))
-    check(world)
-    first = (
-        world.session.scalars(select(Stream).where(Stream.kt_stream_id == DEFAULT_ID))
-        .one()
-        .kt_changed_at
-    )
-    world.session.expire_all()
-    check(world)
-    second = (
-        world.session.scalars(select(Stream).where(Stream.kt_stream_id == DEFAULT_ID))
-        .one()
-        .kt_changed_at
-    )
-    assert first is not None and first == second
-
-
-def test_mark_is_cleared_when_keitaro_matches_the_snapshot_again(world: World) -> None:
-    world.fetch(kt_link(1, A, 100))
-    world.streams.respond(200, json=keitaro_changed_stream(world, position=3))
-    assert default_of(check(world).json())["color"] == "blue"
-    world.streams.respond(200, json=world.keitaro_streams)  # кто-то откатил правку
-    assert default_of(check(world).json())["color"] == "white"
-
-
-def test_fetch_puts_out_the_blue(world: World) -> None:
-    world.fetch(kt_link(1, A, 100))
-    changed = keitaro_changed_stream(world, filters=COUNTRY_DE)
-    world.streams.respond(200, json=changed)
-    assert default_of(check(world).json())["color"] == "blue"
-    world.fetch(streams=changed)
-    assert default_of(world.state())["color"] == "white"
-    assert default_of(check(world).json())["color"] == "white"  # и повторная проверка чиста
-
-
-def test_open_check_sees_a_deleted_stream_but_only_fetch_marks_it_missing(world: World) -> None:
-    world.fetch(kt_link(1, A, 100))
-    world.streams.respond(200, json=world.keitaro_streams[:1])  # потока с офферами в Keitaro нет
-    stream = default_of(check(world).json())
-    assert (stream["color"], stream["missing"]) == ("blue", False)
-    world.fetch(streams=world.keitaro_streams[:1])
-    assert default_of(world.state())["missing"] is True
-
-
-def test_open_check_failure_does_not_break_the_page(world: World) -> None:
-    world.fetch(kt_link(1, A, 100))
-    world.streams.respond(403, html="<html>nginx 403</html>")  # песочница закрыта
-    assert error_code(check(world)) == "keitaro_unavailable"
-    assert default_of(world.state())["color"] == "white"  # из нашей базы всё читается
-
-
-def test_open_check_of_an_unknown_campaign(world: World) -> None:
-    assert error_code(world.api.post("/api/campaigns/999999/check")) == "campaign_not_found"
+    world.api.get(f"/api/campaigns/{world.campaign.id}")
+    assert len(world.kt.calls) == before

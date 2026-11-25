@@ -1,6 +1,6 @@
 """API редактора: список кампаний, Fetch, операции над потоками и связками, Push, Cancel.
 
-Список кампаний — из нашей таблицы campaigns (создатель пишет туда сразу).
+Список кампаний — из нашей таблицы campaigns (туда пишут создаватор и импорт из Keitaro).
 Любая операция возвращает обновлённый поток, Fetch — всю кампанию.
 """
 
@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.editor import check, fetch, ops, push, store, view
+from app.editor import fetch, ops, push, store, view
 from app.keitaro import KeitaroClient, get_keitaro
 
 router = APIRouter(prefix="/api")
@@ -48,19 +48,11 @@ def fetch_streams(campaign_id: int, session: Db, settings: Cfg, kt: Kt) -> dict[
     return view.campaign_view(session, campaign, settings)
 
 
-@router.post("/campaigns/{campaign_id}/check")
-def check_for_changes(campaign_id: int, session: Db, settings: Cfg, kt: Kt) -> dict[str, Any]:
-    """Контрольное чтение при открытии: один GET потоков кампании, расхождения только помечаются."""
-    campaign = store.get_campaign(session, campaign_id)
-    check.check_campaign(kt, session, campaign)
-    return view.campaign_view(session, campaign, settings)
-
-
 @router.post("/streams/{stream_id}/offers")
 def add_offer(
     stream_id: int, body: AddOfferBody, session: Db, settings: Cfg, kt: Kt
 ) -> dict[str, Any]:
-    stream = ops.add_offer(kt, session, settings, stream_id, body.offer_id)
+    stream = ops.add_offer(kt, session, stream_id, body.offer_id)
     return view.stream_view(session, stream, settings)
 
 
@@ -71,7 +63,7 @@ def remove_offer(link_id: int, session: Db, settings: Cfg) -> dict[str, Any]:
 
 @router.post("/stream-offers/{link_id}/bring-back")
 def bring_back(link_id: int, session: Db, settings: Cfg, kt: Kt) -> dict[str, Any]:
-    return view.stream_view(session, ops.bring_back(kt, session, settings, link_id), settings)
+    return view.stream_view(session, ops.bring_back(kt, session, link_id), settings)
 
 
 @router.put("/stream-offers/{link_id}/pin")

@@ -115,6 +115,8 @@ def sync_published(
     """Записывает состояние потока из Keitaro в опубликованную половину связок.
 
     mirror=True — ещё и желаемое := опубликованное (так делает Fetch у нежёлтого потока).
+    Тогда же снимается пин, если в Keitaro доля закреплённого оффера стала другой: замок
+    нарушили снаружи, и закреплять новое значение без человека нельзя.
     Новая в Keitaro связка всегда заводится с желаемым = опубликованному: чужой оффер
     не должен выглядеть как «наш, который надо убрать».
     kt_link_id у пропавшей связки сохраняется: по нему видно, что оффер когда-то был в Keitaro
@@ -137,6 +139,8 @@ def sync_published(
         link.kt_link_id = link_id
         link.published_state = state
         link.published_share = share
+        if mirror and link.pinned and share != link.desired_share:
+            link.pinned = False
         if mirror or is_new:
             mirror_published(link)
     for link in links:

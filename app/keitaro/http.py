@@ -4,16 +4,22 @@
   * явный User-Agent (сервер режет стандартный Python-urllib → 403) и ключ в заголовке;
   * таймауты из настроек, чтобы медленный Keitaro не вешал наше приложение;
   * любой сбой превращается в наш AppError с кодом; ключ в ошибки не попадает,
-    тело ответа кладётся в details только для отказов 4xx (нужно для отладки записи).
+    тело ответа кладётся в details только для отказов 4xx (нужно для отладки записи);
+  * каждый запрос — одна строка в логе (метод, путь, код ответа, время), запись (не GET)
+    помечена словом write и итогом. Заголовки и тела в лог не пишутся.
 Остальные модули пакета (campaigns, streams, ...) работают через этот класс.
 """
 
+import logging
+import time
 from typing import Any
 
 import httpx
 
 from app.config import Settings
 from app.errors import AppError, ErrorCode
+
+logger = logging.getLogger(__name__)
 
 # Сколько символов тела отказа Keitaro (4xx) кладём в details.
 _REJECTED_BODY_LIMIT = 500
@@ -40,11 +46,15 @@ class KeitaroHttp:
         self._http.close()
 
     def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
+        started = time.monotonic()
         try:
             response = self._http.request(method, path, **kwargs)
         except httpx.HTTPError as exc:  # таймаут, обрыв, DNS
+            _log_request(method, path, type(exc).__name__, started, failed=True)
             raise AppError(ErrorCode.KEITARO_UNAVAILABLE, 502, {"path": path}) from exc
-        if response.status_code >= 400:
+        failed = response.status_code >= 400
+        _log_request(method, path, response.status_code, started, failed=failed)
+        if failed:
             raise _error_for(response, path)
         return response
 
@@ -66,6 +76,23 @@ class KeitaroHttp:
         if not isinstance(data, dict):
             raise AppError(ErrorCode.KEITARO_BAD_RESPONSE, 502, {"path": path})
         return data
+
+
+def _log_request(
+    method: str, path: str, outcome: int | str, started: float, *, failed: bool
+) -> None:
+    """outcome — код ответа, а если ответа нет — тип сетевой ошибки."""
+    kind = "read" if method == "GET" else "write"
+    logger.log(
+        logging.WARNING if failed else logging.INFO,
+        "keitaro %s %s %s -> %s %s %dms",
+        kind,
+        method,
+        path,
+        outcome,
+        "failed" if failed else "ok",
+        (time.monotonic() - started) * 1000,
+    )
 
 
 def _is_json(response: httpx.Response) -> bool:

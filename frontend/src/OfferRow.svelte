@@ -1,17 +1,20 @@
 <!--
-  Одна строка оффера в потоке: название (или «#id — no access»), превью, доля (клик — ввод
-  вручную = закрепить), пин, Remove / Bring back. Убранный оффер серый, доля 0%.
+  Одна строка оффера в потоке: название (или «#id — name unavailable»), превью, доля, пин,
+  Remove / Bring back. Убранный оффер серый, доля 0%.
+  Ручной ввод доли (клик по проценту) применяется ТОЛЬКО явно: кнопкой «Apply», Enter или Pin
+  (всё это закрепляет введённое). Клик мимо закрывает поле без изменений, Esc отменяет.
   Строка сама ничего не считает: все действия уходят наверх, а новые цифры приходят с сервера.
 -->
 <script>
   import { t } from './i18n.js';
+  import { parseShare } from './share.js';
 
-  let { offer, disabled, onremove, onbringback, onpin, onshare } = $props();
+  let { offer, disabled, onremove, onbringback, onpin, onshare, onerror } = $props();
 
   let editing = $state(false);
   let draft = $state('');
 
-  const label = $derived(offer.name ?? t('editor.no_access', { id: offer.offer_id }));
+  const label = $derived(offer.name ?? t('editor.name_unavailable', { id: offer.offer_id }));
 
   function startEdit() {
     if (disabled || !offer.active) return;
@@ -19,10 +22,29 @@
     editing = true;
   }
 
-  function commit() {
+  function apply() {
+    const parsed = parseShare(draft);
     editing = false;
-    const value = Number(draft);
-    if (draft.trim() !== '' && Number.isInteger(value) && value !== offer.share) onshare(value);
+    if (parsed.error) onerror(parsed.error);
+    else if (!parsed.empty) onshare(parsed.share);
+  }
+
+  function onKey(event) {
+    if (event.key === 'Enter') apply();
+    if (event.key === 'Escape') editing = false;
+  }
+
+  // Фокус ушёл из поля и его кнопки — закрываем без изменений.
+  function onFocusOut(event) {
+    if (!event.currentTarget.contains(event.relatedTarget)) editing = false;
+  }
+
+  // Нажатие мыши на «Apply» и «Pin» не должно забирать фокус из поля раньше самого клика.
+  const keepFocus = (event) => event.preventDefault();
+
+  function focusAndSelect(node) {
+    node.focus();
+    node.select();
   }
 </script>
 
@@ -33,24 +55,39 @@
   {/if}
   <span class="spacer"></span>
 
-  {#if editing}
-    <input
-      type="number"
-      min="0"
-      max="100"
-      bind:value={draft}
-      onblur={commit}
-      onkeydown={(e) => e.key === 'Enter' && commit()}
-    />
-  {:else}
-    <button type="button" class="share" title={t('editor.share_title')} onclick={startEdit} {disabled}>
-      {t('editor.share_value', { value: offer.share })}
-    </button>
-  {/if}
+  <!-- ширина постоянная: закрытие поля не сдвигает кнопки справа из-под курсора -->
+  <span class="share-cell">
+    {#if editing}
+      <!-- focusout слушаем только у поля с кнопкой: удаление кнопки-процента тоже даёт это событие -->
+      <span class="share-edit" onfocusout={onFocusOut}>
+        <input
+          type="text"
+          inputmode="numeric"
+          aria-label={t('editor.share_title')}
+          bind:value={draft}
+          onkeydown={onKey}
+          use:focusAndSelect
+        />
+        <button type="button" onmousedown={keepFocus} onclick={apply} {disabled}>
+          {t('editor.apply')}
+        </button>
+      </span>
+    {:else}
+      <button type="button" class="share" title={t('editor.share_title')} onclick={startEdit} {disabled}>
+        {t('editor.share_value', { value: offer.share })}
+      </button>
+    {/if}
+  </span>
 
   {#if offer.active}
-    <button type="button" class:on={offer.pinned} onclick={onpin} {disabled}>
-      {offer.pinned ? t('editor.unpin') : t('editor.pin')}
+    <button
+      type="button"
+      class:on={offer.pinned}
+      onmousedown={editing ? keepFocus : undefined}
+      onclick={() => (editing ? apply() : onpin())}
+      {disabled}
+    >
+      {offer.pinned && !editing ? t('editor.unpin') : t('editor.pin')}
     </button>
     <button type="button" onclick={onremove} {disabled}>{t('editor.remove')}</button>
   {:else}
@@ -60,15 +97,14 @@
 </li>
 
 <style>
-  li { display: flex; align-items: center; gap: 8px; padding: 4px 0; list-style: none; }
+  li { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; list-style: none; }
   .name { overflow-wrap: anywhere; }
   .spacer { flex: 1; }
-  .removed { color: #888; }
+  /* серыми делаем сам оффер, но не кнопку «Bring back»: она не должна выглядеть выключенной */
+  .removed .name, .removed .share, .removed em { color: var(--text-faint); }
   .removed .name { text-decoration: line-through; }
-  .changed .share { border-color: #c9a400; }
-  .share { min-width: 52px; }
-  .on { background: #dbe7ff; }
-  input { width: 64px; }
-  button { cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
+  .changed .share { border-color: var(--yellow); }
+  .share-edit { display: flex; gap: var(--space-1); }
+  .share-cell { display: flex; justify-content: flex-end; width: 148px; flex: none; }
+  input { width: 48px; }
 </style>

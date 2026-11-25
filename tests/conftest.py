@@ -69,12 +69,13 @@ def settings() -> Settings:
             "keitaro_api_key": SecretStr(KEY),
             "keitaro_user_agent": "unit-test-agent/1.0",
             "keitaro_admin_url": "https://keitaro.test/admin",
+            "keitaro_page_size": 100,
+            "offers_cache_ttl": 300,
             "campaign_prefix": PREFIX,
             "default_domain_id": 1813,
             "default_group_id": 10332,
             "default_traffic_source_id": 836,
             "google_redirect_url": "https://google.test/",
-            "allow_forbidden_offers": False,
         }
     )
 

@@ -1,4 +1,5 @@
-# CI: линтер и тесты на настоящем Postgres (service container).
+# CI: бэкенд — линтер и тесты на настоящем Postgres (service container); фронт — сборка,
+# проверка svelte-check и тесты node:test теми же скриптами package.json, что и локально.
 name: ci
 
 on:
@@ -25,18 +26,20 @@ jobs:
     # Значения фиктивные: тесты на живой Keitaro не ходят, ключ не нужен.
     env:
       STATIC_DIR: /nonexistent
+      LOG_LEVEL: INFO
       KEITARO_API_URL: https://keitaro.invalid/admin_api/v1
       KEITARO_ADMIN_URL: https://keitaro.invalid/admin
       KEITARO_API_KEY: ci-dummy
       KEITARO_USER_AGENT: keitaro-wrapper/ci
       KEITARO_CONNECT_TIMEOUT: "5"
       KEITARO_READ_TIMEOUT: "20"
+      KEITARO_PAGE_SIZE: "100"
+      OFFERS_CACHE_TTL: "300"
       CAMPAIGN_PREFIX: test_ci_
       DEFAULT_DOMAIN_ID: "1"
       DEFAULT_GROUP_ID: "1"
       DEFAULT_TRAFFIC_SOURCE_ID: "1"
       GOOGLE_REDIRECT_URL: https://google.test/
-      ALLOW_FORBIDDEN_OFFERS: "false"
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
       POSTGRES_USER: ci
@@ -54,3 +57,20 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run check
+      - run: npm test

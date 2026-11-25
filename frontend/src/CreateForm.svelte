@@ -1,20 +1,18 @@
 <!--
-  Форма создания кампании (макет из ТЗ: Name · Geo · Offer · Create) плюс домен/группа/источник.
-  Префикс кампаний показан перед именем и подставляется на сервере. После успеха — ссылка
-  на кампанию в админке Keitaro. Все подписи — из texts/en.json, ошибки — по коду из API.
+  Экран /campaigns/new: форма создания кампании (макет из ТЗ: Name · Geo · Offer · Create) плюс
+  домен/группа/источник. Префикс кампаний показан перед именем и подставляется на сервере.
+  После успеха сразу открывается редактор новой кампании. Кнопка выключена, пока запрос идёт.
+  Все подписи — из texts/en.json, ошибки — по коду из API.
 -->
 <script>
   import { onMount } from 'svelte';
   import { t, errorText } from './i18n.js';
   import { getDictionaries, createCampaign } from './api.js';
-  import { link } from './router.svelte.js';
+  import { navigate } from './router.svelte.js';
   import OfferPicker from './OfferPicker.svelte';
-
-  let { oncreated = () => {} } = $props();
 
   let dict = $state(null);
   let error = $state(null);
-  let result = $state(null);
   let busy = $state(false);
 
   let name = $state('');
@@ -39,9 +37,9 @@
 
   async function submit(event) {
     event.preventDefault();
+    if (!ready) return;
     busy = true;
     error = null;
-    result = null;
     try {
       const created = await createCampaign({
         name,
@@ -51,8 +49,7 @@
         group_id: groupId,
         traffic_source_id: sourceId,
       });
-      result = created;
-      oncreated();
+      navigate(`/campaigns/${created.campaign.local_id}`, { fetchError: created.fetch_error });
     } catch (e) {
       error = e;
     } finally {
@@ -82,27 +79,33 @@
     </label>
     <div class="field">
       <span>{t('create.offer')}</span>
-      <OfferPicker bind:selected={offer} />
+      <OfferPicker bind:selected={offer} onactivity={() => (error = null)} />
     </div>
     <label>
       <span>{t('create.domain')}</span>
       <select bind:value={domainId}>
-        {#each dict.domains as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+        {#each dict.domains as item (item.id)}
+          <option value={item.id}>{t('create.option', item)}</option>
+        {/each}
       </select>
     </label>
     <label>
       <span>{t('create.group')}</span>
       <select bind:value={groupId}>
-        {#each dict.groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+        {#each dict.groups as item (item.id)}
+          <option value={item.id}>{t('create.option', item)}</option>
+        {/each}
       </select>
     </label>
     <label>
       <span>{t('create.traffic_source')}</span>
       <select bind:value={sourceId}>
-        {#each dict.traffic_sources as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+        {#each dict.traffic_sources as item (item.id)}
+          <option value={item.id}>{t('create.option', item)}</option>
+        {/each}
       </select>
     </label>
-    <button type="submit" disabled={!ready}>
+    <button type="submit" class="primary" disabled={!ready}>
       {busy ? t('create.submitting') : t('create.submit')}
     </button>
   </form>
@@ -112,27 +115,9 @@
   <p class="error">{errorText(error)}</p>
 {/if}
 
-{#if result}
-  <section class="done">
-    <p>{t('create.done')}: <strong>{result.campaign.name}</strong></p>
-    <p><a href={result.campaign.admin_url} target="_blank" rel="noopener">{t('create.open_in_keitaro')}</a></p>
-    <p>
-      <a href={`/campaigns/${result.campaign.local_id}`} onclick={(e) => link(e, `/campaigns/${result.campaign.local_id}`)}>
-        {t('create.open_editor')}
-      </a>
-    </p>
-    <p>{t('create.streams')}: {result.streams.map((s) => `${s.name} (#${s.id})`).join(', ')}</p>
-  </section>
-{/if}
-
 <style>
-  form { display: grid; gap: 12px; max-width: 480px; }
-  label, .field { display: grid; gap: 4px; }
-  .name-row { display: flex; gap: 6px; align-items: center; }
+  form { display: grid; gap: var(--space-3); max-width: 480px; }
+  label, .field { display: grid; gap: var(--space-1); }
+  .name-row { display: flex; gap: var(--space-2); align-items: center; }
   .name-row input { flex: 1; }
-  input, select { padding: 6px 8px; }
-  button[type='submit'] { padding: 8px 12px; background: #bcd2f5; border: 1px solid #889; cursor: pointer; }
-  button[type='submit']:disabled { opacity: 0.5; cursor: not-allowed; }
-  .error { color: #b00020; }
-  .done { margin-top: 16px; padding: 8px 12px; background: #e8f5e9; max-width: 480px; }
 </style>

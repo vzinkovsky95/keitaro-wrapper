@@ -10,8 +10,6 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from app.config import Settings, get_settings
-from app.main import app
 from app.models import Stream, StreamOffer
 from tests.helpers import BASE_PATH, fixture, foreign_campaign
 from tests.world import (
@@ -178,23 +176,12 @@ def test_add_changes_nothing_in_keitaro(world: World) -> None:
     assert [c.request.method for c in world.kt.calls if c.request.method != "GET"] == []
 
 
-def test_add_forbidden_offer_is_refused_by_default(world: World) -> None:
+def test_add_forbidden_offer_is_refused(world: World) -> None:
     world.fetch(kt_link(1, A, 100))
     world.kt.get("/offers/18815").respond(403, json={"error": "no permission - Offers"})
     response = world.add(18815)
     assert (response.status_code, error_code(response)) == (403, "offer_forbidden")
     assert world.shares() == {A: 100}
-
-
-def test_add_forbidden_offer_is_allowed_by_the_flag(world: World, settings: Settings) -> None:
-    app.dependency_overrides[get_settings] = lambda: settings.model_copy(
-        update={"allow_forbidden_offers": True}
-    )
-    world.fetch(kt_link(1, A, 100))
-    world.kt.get("/offers/18815").respond(403, json={"error": "no permission - Offers"})
-    assert world.add(18815).status_code == 200
-    assert world.link(18815)["name"] is None  # «#id — нет доступа»
-    assert world.shares() == {A: 50, 18815: 50}
 
 
 def test_add_missing_offer_is_always_refused(world: World) -> None:
@@ -351,6 +338,44 @@ def test_pins_equal_to_100_warn_that_the_rest_get_zero(world: World) -> None:
     world.pin(A, share=100)
     assert world.shares() == {A: 100, B: 0}
     assert world.stream()["warnings"] == ["unpinned_get_zero"]
+
+
+# ====================== пин и Fetch ======================
+
+
+@pytest.mark.parametrize(
+    ("in_keitaro", "pinned", "shares"),
+    [
+        # доля закреплённого та же — пин остаётся
+        ([(A, 34, "active"), (B, 66, "active")], True, {A: 34, B: 66}),
+        # изменили соседа, закреплённую долю не трогали — пин остаётся
+        ([(A, 34, "active"), (B, 60, "active")], True, {A: 34, B: 60}),
+        # закреплённую долю изменили в админке — пин снят, доля из Keitaro
+        ([(A, 50, "active"), (B, 50, "active")], False, {A: 50, B: 50}),
+        # оффер в админке отключили — убран и без пина
+        ([(A, 34, "disabled"), (B, 100, "active")], False, {A: 0, B: 100}),
+        # оффер из потока удалили
+        ([(B, 100, "active")], False, {A: 0, B: 100}),
+    ],
+)
+def test_fetch_drops_the_pin_of_a_clean_stream_only_if_its_share_changed(
+    world: World, in_keitaro: list[tuple[int, int, str]], pinned: bool, shares: dict[int, int]
+) -> None:
+    world.fetch(kt_link(1, A, 34), kt_link(2, B, 66))
+    world.pin(A)  # закрепили то, что уже опубликовано, — поток остаётся белым
+    assert world.stream()["color"] == "white"
+    ids = {A: 1, B: 2}
+    world.fetch(*(kt_link(ids[offer], offer, share, state) for offer, share, state in in_keitaro))
+    assert world.link(A)["pinned"] is pinned
+    assert world.shares() == shares
+
+
+def test_fetch_keeps_the_pin_and_draft_of_a_yellow_stream(world: World) -> None:
+    world.fetch(kt_link(1, A, 50), kt_link(2, B, 50))
+    world.pin(A, share=34)  # черновик: A 34 (пин), B 66
+    world.fetch(kt_link(1, A, 70), kt_link(2, B, 30))
+    assert world.link(A)["pinned"] is True
+    assert world.shares() == {A: 34, B: 66}
 
 
 # ====================== Cancel ======================

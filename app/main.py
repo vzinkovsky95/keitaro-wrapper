@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_session
 from app.errors import AppError, ErrorCode, register_error_handlers
+from app.logs import configure_logging
 from app.routes import campaigns, dictionaries, editor, offers
 
 
@@ -54,4 +55,5 @@ def create_app(static_dir: Path) -> FastAPI:
     return app
 
 
+configure_logging(get_settings().log_level)
 app = create_app(Path(get_settings().static_dir))

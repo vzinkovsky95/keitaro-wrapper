@@ -12,7 +12,7 @@
   import OfferPicker from './OfferPicker.svelte';
   import OfferRow from './OfferRow.svelte';
 
-  let { stream, showAll, onchange } = $props();
+  let { stream, showAll, onchange, onrefresh } = $props();
 
   let busy = $state(false);
   let error = $state(null);
@@ -21,6 +21,8 @@
 
   const locked = $derived(busy || stream.missing);
   const visibleOffers = $derived(stream.offers.filter((o) => o.active || showAll));
+  // Активные в этом потоке: в подсказках они помечены и не выбираются (убранные — можно).
+  const activeIds = $derived(new Set(stream.offers.filter((o) => o.active).map((o) => o.offer_id)));
   const yellow = $derived(stream.color === 'yellow' || stream.color === 'orange');
 
   // Любое действие: выполнить, подставить новый вид потока, показать ошибку по коду.
@@ -30,7 +32,11 @@
     try {
       onchange(await action());
     } catch (e) {
-      error = e;
+      if (e.code === 'stream_changed_in_keitaro') {
+        await onrefresh(); // сервер пометил поток: перечитываем, причина будет в самой карточке
+      } else {
+        error = e;
+      }
     } finally {
       busy = false;
     }
@@ -54,11 +60,11 @@
 >
   <header>
     <strong>{stream.name}</strong>
-    <small>{t('editor.stream_id', { id: stream.kt_stream_id })}</small>
+    <small class="muted">{t('editor.stream_id', { id: stream.kt_stream_id })}</small>
     {#if stream.color === 'orange'}
-      <span class="badge conflict">{t('editor.conflict')}</span>
+      <span class="badge">{t('editor.conflict')}</span>
     {:else if stream.color === 'blue'}
-      <span class="badge blue-badge">{t('editor.changed_in_keitaro')}</span>
+      <span class="badge">{t('editor.changed_in_keitaro')}</span>
     {:else if yellow}
       <span class="badge">{t('editor.unpublished')}</span>
     {/if}
@@ -80,6 +86,7 @@
           onbringback={() => run(() => bringBack(offer.id))}
           onpin={() => run(() => setPin(offer.id, !offer.pinned))}
           onshare={(value) => run(() => setPin(offer.id, true, value))}
+          onerror={(code) => (error = { code, details: {} })}
         />
       {/each}
     </ul>
@@ -92,7 +99,7 @@
       <div class="add">
         <span>{t('editor.add_offer')}</span>
         {#key pickerKey}
-          <OfferPicker bind:selected={picked} />
+          <OfferPicker bind:selected={picked} taken={activeIds} onactivity={() => (error = null)} />
         {/key}
         <button type="button" onclick={add} disabled={locked || picked === null}>
           {t('editor.add_button')}
@@ -106,14 +113,17 @@
       </button>
       <button
         type="button"
-        class="push"
+        class="primary"
         onclick={() => run(() => pushStream(stream.id))}
         disabled={locked || !stream.can_push}
       >
         {busy ? t('editor.pushing') : t('editor.push')}
       </button>
       {#if stream.push_error && (yellow || stream.changed_in_keitaro)}
-        <span class="error">{errorText({ code: stream.push_error, details: {} })}</span>
+        <span class="error">
+          {errorText({ code: stream.push_error, details: {} })}
+          {#if stream.color === 'orange'}{t('editor.draft_kept')}{/if}
+        </span>
         {#if stream.push_error === 'shares_sum_not_100'}
           <button type="button" onclick={() => run(() => recalculateStream(stream.id))} disabled={locked}>
             {t('editor.recalculate')}
@@ -129,23 +139,27 @@
 </section>
 
 <style>
-  section { border: 1px solid #ccc; border-left-width: 6px; padding: 8px 12px; margin: 12px 0; background: #fff; }
-  section.yellow { border-color: #c9a400; background: #fff8d6; }
-  section.blue { border-color: #2f7fd8; background: #e6f1ff; }
-  section.orange { border-color: #e07a1f; background: #ffe9d2; }
-  section.missing { border-color: #999; background: #eee; color: #777; }
-  header { display: flex; align-items: baseline; gap: 10px; }
-  small, .muted { color: #666; }
-  .badge.blue-badge { background: #2f7fd8; }
-  .badge.conflict { background: #e07a1f; }
-  .badge { background: #c9a400; color: #fff; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
-  ul { margin: 6px 0; padding: 0; }
-  .add { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  section {
+    --state: var(--border);
+    border: 1px solid var(--state);
+    border-left-width: 6px;
+    padding: var(--space-2) var(--space-3);
+    margin: var(--space-3) 0;
+  }
+  section.yellow { --state: var(--yellow); background: var(--yellow-bg); }
+  section.blue { --state: var(--blue); background: var(--blue-bg); }
+  section.orange { --state: var(--orange); background: var(--orange-bg); }
+  section.missing { --state: var(--text-faint); background: var(--bg-muted); color: var(--text-faint); }
+  header { display: flex; align-items: baseline; gap: var(--space-2); }
+  .badge {
+    background: var(--state);
+    color: var(--text-on-color);
+    padding: 1px var(--space-2);
+    border-radius: 10px;
+    font-size: 12px;
+  }
+  ul { margin: var(--space-2) 0; padding: 0; }
+  .add { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
   .add :global(.picker) { flex: 1; }
-  footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-  .push { background: #bcd2f5; }
-  .warning { color: #8a5a00; margin: 4px 0; }
-  .error { color: #b00020; margin: 4px 0; }
-  button { cursor: pointer; }
-  button:disabled { cursor: not-allowed; opacity: 0.6; }
+  footer { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
 </style>

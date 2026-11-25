@@ -42,8 +42,10 @@ const post = (path, body) =>
   });
 
 export const getCampaigns = () => call('/api/campaigns');
+export const getImportable = () => call('/api/keitaro-campaigns');
+export const importCampaign = (ktCampaignId) =>
+  post('/api/campaigns/import', { kt_campaign_id: ktCampaignId });
 export const getCampaign = (id) => call(`/api/campaigns/${id}`);
-export const checkCampaign = (id) => post(`/api/campaigns/${id}/check`);
 export const fetchStreams = (id) => post(`/api/campaigns/${id}/fetch`);
 export const addOffer = (streamId, offerId) => post(`/api/streams/${streamId}/offers`, { offer_id: offerId });
 export const removeOffer = (linkId) => post(`/api/stream-offers/${linkId}/remove`);

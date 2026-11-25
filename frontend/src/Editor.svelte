@@ -1,12 +1,13 @@
 <!--
-  Экран редактора кампании: Fetch streams from KT, View in KT, Show all offers и список потоков.
-  Новые данные приходят с сервера после каждого действия; тут ничего не считается.
+  Экран /campaigns/<id>: Fetch streams from KT, View in KT, Hide removed offers и список потоков.
+  Открытие читает только нашу базу — в Keitaro без нажатия ничего не уходит. Новые данные
+  приходят с сервера после каждого действия; тут ничего не считается.
 -->
 <script>
   import { onMount } from 'svelte';
   import { t, errorText } from './i18n.js';
-  import { getCampaign, checkCampaign, fetchStreams } from './api.js';
-  import { link } from './router.svelte.js';
+  import { getCampaign, fetchStreams } from './api.js';
+  import { route } from './router.svelte.js';
   import StreamCard from './StreamCard.svelte';
 
   let { campaignId } = $props();
@@ -14,33 +15,25 @@
   let data = $state(null);
   let error = $state(null);
   let busy = $state(false);
-  let showAll = $state(false);
-  let checking = $state(false);
+  let showAll = $state(true); // убранные офферы видны серыми, кнопка лишь прячет их
+  let firstFetchError = $state(route.flash?.fetchError ?? null);
 
-  // Сначала быстро показываем сохранённое, потом контрольное чтение (один запрос к Keitaro):
-  // потоки, изменённые в Keitaro, только помечаются — подтягивает их кнопка Fetch.
-  onMount(async () => {
+  async function load() {
     try {
       data = await getCampaign(campaignId);
     } catch (e) {
       error = e;
-      return;
     }
-    checking = true;
-    try {
-      data = await checkCampaign(campaignId);
-    } catch (e) {
-      error = e;
-    } finally {
-      checking = false;
-    }
-  });
+  }
+
+  onMount(load);
 
   async function fetchFromKeitaro() {
     busy = true;
     error = null;
     try {
       data = await fetchStreams(campaignId);
+      firstFetchError = null;
     } catch (e) {
       error = e;
     } finally {
@@ -54,8 +47,6 @@
   }
 </script>
 
-<p><a href="/" onclick={(e) => link(e, '/')}>{t('editor.back')}</a></p>
-
 {#if data}
   <h2>{data.campaign.name}</h2>
   <div class="bar">
@@ -63,19 +54,29 @@
       {busy ? t('editor.fetching') : t('editor.fetch')}
     </button>
     <a href={data.campaign.admin_url} target="_blank" rel="noopener">{t('editor.view_in_kt')}</a>
-    <label>
-      <input type="checkbox" bind:checked={showAll} />
+    <button type="button" onclick={() => (showAll = !showAll)}>
       {showAll ? t('editor.hide_removed') : t('editor.show_all')}
-    </label>
-    <small>{t('editor.fetched_at', { time: new Date(data.campaign.fetched_at).toLocaleString() })}</small>
-    {#if checking}<small>{t('editor.checking')}</small>{/if}
+    </button>
+    <small class="muted">
+      {data.campaign.fetched_at
+        ? t('editor.fetched_at', { time: new Date(data.campaign.fetched_at).toLocaleString() })
+        : t('editor.not_fetched')}
+    </small>
   </div>
 
+  {#if firstFetchError}
+    <p class="warning">
+      {t('editor.first_fetch_failed', {
+        reason: errorText({ code: firstFetchError, details: {} }),
+      })}
+    </p>
+  {/if}
+
   {#if data.streams.length === 0}
-    <p>{t('editor.no_streams')}</p>
+    <p>{data.campaign.fetched_at ? t('editor.empty_in_keitaro') : t('editor.no_streams')}</p>
   {/if}
   {#each data.streams as stream (stream.id)}
-    <StreamCard {stream} {showAll} onchange={replaceStream} />
+    <StreamCard {stream} {showAll} onchange={replaceStream} onrefresh={load} />
   {/each}
 {/if}
 
@@ -84,8 +85,5 @@
 {/if}
 
 <style>
-  .bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  small { color: #666; }
-  .error { color: #b00020; }
-  button { cursor: pointer; }
+  .bar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 </style>

@@ -5,19 +5,22 @@
   2. POST /campaigns        — кампания с префиксом в имени;
   3. POST /streams (geo)    — «страны из Geo → редирект на Google»;
   4. POST /streams (default)— «все остальные → оффер, 100%»  (шаги 3–4 ещё по одному GET стража).
+  5. обычный Fetch новой кампании (app/editor/fetch.py): потоки и «Fetched» на экране
+     редактора настоящие. Fetch не удался — кампания всё равно создана и не откатывается,
+     клиент получает код в fetch_error.
 Если шаг 3 или 4 упал — кампания уходит в архив (DELETE, через стража), клиент получает
 campaign_create_failed. Каждый шаг фиксируется в журнале campaign_creations ДО и ПОСЛЕ записи.
 Формат тел — по эталонной кампании из FACTS.md. Конкретных id тут нет: всё приходит параметрами.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.editor.fetch import first_fetch
 from app.errors import AppError, ErrorCode
 from app.geo import parse_geo
 from app.keitaro import KeitaroClient
@@ -45,7 +48,7 @@ class CreatedCampaign:
     local_id: int  # id строки в нашей таблице campaigns (по нему открывается редактор)
     kt_campaign_id: int
     name: str
-    streams: list[dict[str, Any]]
+    fetch_error: str | None  # код ошибки первого Fetch; None — потоки загружены
 
 
 def campaign_body(name: str, req: CreateRequest) -> dict[str, Any]:
@@ -105,7 +108,7 @@ def create_campaign(
     countries = parse_geo(req.geo)
     full_name = settings.campaign_prefix + req.name
     _ensure_name_free(session, full_name)  # по нашей таблице, до любых запросов в Keitaro
-    ensure_offer_addable(kt, req.offer_id, settings.allow_forbidden_offers)
+    ensure_offer_addable(kt, req.offer_id)
     _ensure_reference(kt.dictionaries.domains(), req.domain_id, "domain_id")
     _ensure_reference(kt.dictionaries.campaign_groups(), req.group_id, "group_id")
     _ensure_reference(kt.dictionaries.traffic_sources(), req.traffic_source_id, "traffic_source_id")
@@ -133,11 +136,9 @@ def create_campaign(
 
         # 3–4. Потоки.
         step = "geo_stream"
-        geo_stream = kt.streams.create(
-            geo_stream_body(kt_id, countries, settings.google_redirect_url)
-        )
+        kt.streams.create(geo_stream_body(kt_id, countries, settings.google_redirect_url))
         step = "default_stream"
-        default_stream = kt.streams.create(default_stream_body(kt_id, req.offer_id))
+        kt.streams.create(default_stream_body(kt_id, req.offer_id))
     except Exception as exc:
         rolled_back = _rollback(kt, kt_id)
         journal.failed_step = step
@@ -161,14 +162,18 @@ def create_campaign(
             ) from exc
         raise
 
-    # 5. Успех: запоминаем кампанию как нашу.
-    now = datetime.now(UTC)
-    ours = Campaign(kt_campaign_id=kt_id, name=full_name, fetched_at=now)
+    # 5. Успех: запоминаем кампанию как нашу и подтягиваем её потоки.
+    ours = Campaign(kt_campaign_id=kt_id, name=full_name)
     session.add(ours)
     journal.status = CreationStatus.CREATED
     session.commit()
+    local_id = ours.id
+    fetch_error = first_fetch(kt, session, ours)
     return CreatedCampaign(
-        local_id=ours.id, kt_campaign_id=kt_id, name=full_name, streams=[geo_stream, default_stream]
+        local_id=local_id,
+        kt_campaign_id=kt_id,
+        name=full_name,
+        fetch_error=fetch_error,
     )
 
 

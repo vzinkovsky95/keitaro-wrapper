@@ -21,7 +21,7 @@ class KeitaroClient:
         self._http = KeitaroHttp(settings)
         guard = WriteGuard(self._http, settings.campaign_prefix)
         self.dictionaries = Dictionaries(self._http)
-        self.offers = Offers(self._http)
+        self.offers = Offers(self._http, settings.offers_cache_ttl)
         self.campaigns = Campaigns(self._http, guard)
         self.streams = Streams(self._http, guard)
 

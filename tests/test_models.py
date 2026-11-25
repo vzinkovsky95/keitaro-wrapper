@@ -84,9 +84,10 @@ def test_valid_link_states_are_accepted(db_session: Session, stream: Stream) -> 
     assert db_session.scalar(select(func.count()).select_from(StreamOffer)) == 2
 
 
-def test_campaign_name_is_unique(db_session: Session) -> None:
+def test_campaign_is_identified_by_keitaro_id_not_by_name(db_session: Session) -> None:
     make_campaign(db_session, name="test_unit_same", kt_id=1)
-    refused(db_session, lambda: make_campaign(db_session, name="test_unit_same", kt_id=2))
+    make_campaign(db_session, name="test_unit_same", kt_id=2)  # имена могут повторяться
+    refused(db_session, lambda: make_campaign(db_session, name="test_unit_other", kt_id=2))
 
 
 def test_same_offer_twice_in_one_stream_is_refused(db_session: Session, stream: Stream) -> None:

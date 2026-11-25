@@ -1,4 +1,5 @@
-"""POST /api/campaigns — создание кампании с двумя потоками (логика — в app/creator.py)."""
+"""Заведение кампаний: создание с двумя потоками (app/creator.py) и импорт уже существующих
+из Keitaro (app/campaign_import.py)."""
 
 from typing import Annotated
 
@@ -6,10 +7,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
+from app.campaign_import import import_campaign, list_importable
 from app.config import Settings, get_settings
 from app.creator import CreateRequest, create_campaign
 from app.db import get_session
-from app.editor.view import campaign_admin_url
 from app.keitaro import KeitaroClient, get_keitaro
 
 router = APIRouter(prefix="/api")
@@ -50,11 +51,31 @@ def create(
             "id": created.kt_campaign_id,
             "local_id": created.local_id,  # id в нашей таблице: по нему открывается редактор
             "name": created.name,
-            # адрес кампании в админке Keitaro (для кнопки «View in KT»)
-            "admin_url": campaign_admin_url(settings, created.kt_campaign_id),
         },
-        "streams": [
-            {"id": s.get("id"), "name": s.get("name"), "type": s.get("type")}
-            for s in created.streams
-        ],
+        "fetch_error": created.fetch_error,
     }
+
+
+class CampaignImportBody(BaseModel):
+    kt_campaign_id: int = Field(gt=0)
+
+
+@router.get("/keitaro-campaigns")
+def importable_campaigns(
+    kt: Annotated[KeitaroClient, Depends(get_keitaro)],
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[dict[str, object]]:
+    """Наши (по префиксу) кампании из Keitaro, которых ещё нет в базе."""
+    return list_importable(kt, session, settings)
+
+
+@router.post("/campaigns/import", status_code=201)
+def import_from_keitaro(
+    body: CampaignImportBody,
+    kt: Annotated[KeitaroClient, Depends(get_keitaro)],
+    session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict[str, object]:
+    campaign, fetch_error = import_campaign(kt, session, settings, body.kt_campaign_id)
+    return {"campaign": {"local_id": campaign.id}, "fetch_error": fetch_error}

@@ -5,6 +5,7 @@
 Все коды живут в одном перечислении ErrorCode ниже.
 """
 
+import logging
 from enum import StrEnum
 from typing import Any
 
@@ -13,6 +14,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
 
 
 class ErrorCode(StrEnum):
@@ -36,7 +39,7 @@ class ErrorCode(StrEnum):
     GEO_REQUIRED = "geo_required"
     GEO_INVALID = "geo_invalid"  # details.invalid — список неизвестных кодов стран
     OFFER_NOT_FOUND = "offer_not_found"  # 404 в Keitaro
-    OFFER_FORBIDDEN = "offer_forbidden"  # 403 в Keitaro и ALLOW_FORBIDDEN_OFFERS=false
+    OFFER_FORBIDDEN = "offer_forbidden"  # 403 в Keitaro: у роли ключа нет прав на оффер
     REFERENCE_NOT_FOUND = "reference_not_found"  # домена/группы/источника нет в Keitaro
     # Расчёт долей (app/weights.py)
     SHARE_INVALID = "share_invalid"  # доля вне 0..100
@@ -74,21 +77,41 @@ def _response(code: ErrorCode, status_code: int, details: dict[str, Any]) -> JSO
     )
 
 
+def _log_error(request: Request, code: ErrorCode, status_code: int, extra: str = "") -> None:
+    """Строка лога об ответе с ошибкой. details не пишем: в них бывает тело ответа Keitaro."""
+    level = logging.ERROR if status_code >= 500 else logging.WARNING
+    logger.log(
+        level,
+        "error code=%s status=%s %s %s%s",
+        code.value,
+        status_code,
+        request.method,
+        request.url.path,
+        extra,
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
-    async def _app_error(_: Request, exc: AppError) -> JSONResponse:
+    async def _app_error(request: Request, exc: AppError) -> JSONResponse:
+        _log_error(request, exc.code, exc.status_code)
         return _response(exc.code, exc.status_code, exc.details)
 
     @app.exception_handler(RequestValidationError)
-    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+        _log_error(request, ErrorCode.VALIDATION_ERROR, 422)
         return _response(ErrorCode.VALIDATION_ERROR, 422, {"errors": exc.errors()})
 
     @app.exception_handler(StarletteHTTPException)
-    async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+    async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         if exc.status_code == 404:
+            _log_error(request, ErrorCode.NOT_FOUND, 404)
             return _response(ErrorCode.NOT_FOUND, 404, {})
+        _log_error(request, ErrorCode.HTTP_ERROR, exc.status_code)
         return _response(ErrorCode.HTTP_ERROR, exc.status_code, {"status": exc.status_code})
 
     @app.exception_handler(Exception)
-    async def _unexpected(_: Request, __: Exception) -> JSONResponse:
+    async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
+        # Только тип исключения: трассировку следом пишет сам uvicorn.
+        _log_error(request, ErrorCode.INTERNAL_ERROR, 500, f" type={type(exc).__name__}")
         return _response(ErrorCode.INTERNAL_ERROR, 500, {})

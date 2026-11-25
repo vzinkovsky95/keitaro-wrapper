@@ -7,7 +7,6 @@ Push (отправка в Keitaro) — в push.py. Любая ошибка от�
 
 from sqlalchemy.orm import Session
 
-from app.config import Settings
 from app.db import transaction
 from app.editor.links import mirror_published, recalc
 from app.editor.store import ensure_offer, get_link, get_stream, links_of
@@ -34,14 +33,11 @@ def require_editable(stream: Stream) -> None:
         raise AppError(ErrorCode.STREAM_NOT_EDITABLE, 409, {"stream_id": stream.id})
 
 
-def add_offer(
-    kt: KeitaroClient, session: Session, settings: Settings, stream_id: int, offer_id: int
-) -> Stream:
+def add_offer(kt: KeitaroClient, session: Session, stream_id: int, offer_id: int) -> Stream:
     stream = get_stream(session, stream_id)
     require_editable(stream)
-    lookup = ensure_offer_addable(kt, offer_id, settings.allow_forbidden_offers)  # 1 GET
+    offer = ensure_offer_addable(kt, offer_id)  # 1 GET
     with transaction(session):
-        offer = lookup.offer or {}
         ensure_offer(session, offer_id, offer.get("name"), offer.get("preview_path"))
         links = links_of(session, stream)
         link = next((item for item in links if item.kt_offer_id == offer_id), None)
@@ -71,15 +67,13 @@ def remove_offer(session: Session, link_id: int) -> Stream:
     return stream
 
 
-def bring_back(kt: KeitaroClient, session: Session, settings: Settings, link_id: int) -> Stream:
+def bring_back(kt: KeitaroClient, session: Session, link_id: int) -> Stream:
     link = get_link(session, link_id)
     stream = get_stream(session, link.stream_id)
     _require_live(stream)
     if link.desired_active:
         raise AppError(ErrorCode.OFFER_ALREADY_ACTIVE, 409, {"link_id": link.id})
-    ensure_offer_addable(
-        kt, link.kt_offer_id, settings.allow_forbidden_offers
-    )  # то же правило, что при Add
+    ensure_offer_addable(kt, link.kt_offer_id)  # то же правило, что при Add
     with transaction(session):
         link.desired_active, link.pinned, link.desired_share = True, False, 0
         recalc(links_of(session, stream))

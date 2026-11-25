@@ -13,8 +13,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import Settings, get_settings
-from app.main import app
 from app.models import Campaign, CampaignCreation
 from tests.helpers import BASE_PATH, PREFIX, fixture, own_campaign
 
@@ -32,14 +30,26 @@ def mock_reads(kt: respx.MockRouter) -> None:
     kt.get("/traffic_sources").respond(200, json=fixture("traffic_sources.json"))
 
 
+def created_streams() -> list[dict[str, object]]:
+    """Что Keitaro отдаёт по потокам только что созданной кампании."""
+    geo, default = fixture("streams_example.json")
+    offers = [{"id": 1, "offer_id": OFFER_ID, "state": "active", "share": 100}]
+    return [
+        {**geo, "id": 7001, "campaign_id": NEW_ID},
+        {**default, "id": 7002, "campaign_id": NEW_ID, "offers": offers},
+    ]
+
+
 def mock_writes(kt: respx.MockRouter) -> dict[str, respx.Route]:
-    """Запись: кампания, два потока, GET стража и откат."""
+    """Запись: кампания, два потока, GET стража и откат; и то, что читает Fetch после создания."""
     routes = {
         "campaign": kt.post("/campaigns").respond(200, json={"id": NEW_ID}),
         "guard": kt.get(f"/campaigns/{NEW_ID}").respond(200, json=own_campaign(NEW_ID)),
         "stream": kt.post("/streams"),
         "delete": kt.delete(f"/campaigns/{NEW_ID}").respond(200),
+        "fetch": kt.get(f"/campaigns/{NEW_ID}/streams").respond(200, json=created_streams()),
     }
+    kt.get("/offers").respond(200, json=fixture("offers.json"))
     routes["stream"].side_effect = [
         httpx.Response(200, json={"id": 7001, "name": "GEO - Google", "type": "regular"}),
         httpx.Response(200, json={"id": 7002, "name": "Default - Offer", "type": "default"}),
@@ -76,9 +86,8 @@ def test_creates_campaign_and_two_streams_with_exact_bodies(
         "id": NEW_ID,
         "local_id": db_session.scalars(select(Campaign)).one().id,
         "name": f"{PREFIX}demo",
-        "admin_url": f"https://keitaro.test/admin/#!/campaign/{NEW_ID}/main",
     }
-    assert [s["id"] for s in body["streams"]] == [7001, 7002]
+    assert set(body) == {"campaign", "fetch_error"}
     assert writes(kt) == ["POST /campaigns", "POST /streams", "POST /streams"]
 
     import json
@@ -120,6 +129,39 @@ def test_creates_campaign_and_two_streams_with_exact_bodies(
     assert ours.fetched_at is not None
     journal = db_session.scalars(select(CampaignCreation)).one()
     assert (journal.status, journal.kt_campaign_id, journal.geo) == ("created", NEW_ID, "MX,AU")
+    # сразу обычный Fetch: один GET потоков, и редактор показывает настоящие потоки
+    assert body["fetch_error"] is None
+    assert routes["fetch"].call_count == 1
+    editor = api.get(f"/api/campaigns/{ours.id}").json()
+    assert [s["kt_stream_id"] for s in editor["streams"]] == [7001, 7002]
+
+
+@pytest.mark.parametrize(
+    ("answer", "code"),
+    [
+        (httpx.Response(500), "keitaro_unavailable"),
+        (httpx.Response(200, json=[{"no": "id"}]), "internal_error"),
+    ],
+)
+def test_failed_fetch_after_creation_keeps_the_campaign(
+    api: TestClient,
+    kt: respx.MockRouter,
+    db_session: Session,
+    answer: httpx.Response,
+    code: str,
+) -> None:
+    mock_reads(kt)
+    routes = mock_writes(kt)
+    routes["fetch"].side_effect = [answer]
+
+    response = api.post("/api/campaigns", json=request())
+
+    assert (response.status_code, response.json()["fetch_error"]) == (201, code)
+    assert not routes["delete"].called  # не откатываем
+    assert db_session.scalars(select(CampaignCreation)).one().status == "created"
+    ours = db_session.scalars(select(Campaign)).one()
+    editor = api.get(f"/api/campaigns/{ours.id}").json()
+    assert (editor["campaign"]["fetched_at"], editor["streams"]) == (None, [])
 
 
 def test_explicit_domain_group_source_are_used(api: TestClient, kt: respx.MockRouter) -> None:
@@ -156,24 +198,12 @@ def test_missing_offer_is_refused(api: TestClient, kt: respx.MockRouter) -> None
     assert writes(kt) == []
 
 
-def test_forbidden_offer_is_refused_by_default(api: TestClient, kt: respx.MockRouter) -> None:
+def test_forbidden_offer_is_refused(api: TestClient, kt: respx.MockRouter) -> None:
     kt.get(f"/offers/{OFFER_ID}").respond(403, json={"error": "no permission - Offers"})
     response = api.post("/api/campaigns", json=request())
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "offer_forbidden"
     assert writes(kt) == []
-
-
-def test_forbidden_offer_is_allowed_when_flag_is_on(
-    api: TestClient, kt: respx.MockRouter, settings: Settings
-) -> None:
-    app.dependency_overrides[get_settings] = lambda: settings.model_copy(
-        update={"allow_forbidden_offers": True}
-    )
-    mock_reads(kt)
-    kt.get(f"/offers/{OFFER_ID}").respond(403, json={"error": "no permission - Offers"})
-    mock_writes(kt)
-    assert api.post("/api/campaigns", json=request()).status_code == 201
 
 
 @pytest.mark.parametrize("field", ["domain_id", "group_id", "traffic_source_id"])
@@ -391,7 +421,6 @@ def test_offer_check_endpoint(api: TestClient, kt: respx.MockRouter) -> None:
     assert ok.json() == {
         "id": 1001,
         "name": "1001 Example Product [EX-DE] landing",
-        "access": "visible",
     }
     assert api.get("/api/offers/18815").json()["error"]["code"] == "offer_forbidden"
     assert api.get("/api/offers/123").json()["error"]["code"] == "offer_not_found"

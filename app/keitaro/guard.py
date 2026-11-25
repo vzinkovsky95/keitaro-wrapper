@@ -10,12 +10,15 @@
 для него правило здесь.
 """
 
+import logging
 from collections.abc import Callable
 from enum import StrEnum
 from typing import Any
 
 from app.errors import AppError, ErrorCode
 from app.keitaro.http import KeitaroHttp
+
+logger = logging.getLogger(__name__)
 
 
 class ResourceType(StrEnum):
@@ -42,10 +45,20 @@ class WriteGuard:
     ) -> None:
         """Разрешает запись или бросает AppError. existing_id — id изменяемого объекта
         (None, если объект создаётся), body — тело будущего запроса."""
-        rule = _RULES.get(resource)
-        if rule is None:
-            raise AppError(ErrorCode.RESOURCE_NOT_WRITABLE, 403, {"resource": resource.value})
-        rule(self, existing_id, body or {})
+        try:
+            rule = _RULES.get(resource)
+            if rule is None:
+                raise AppError(ErrorCode.RESOURCE_NOT_WRITABLE, 403, {"resource": resource.value})
+            rule(self, existing_id, body or {})
+        except AppError as exc:
+            # Не прошла проверка или не удалось её сделать — запись в обоих случаях не уходит.
+            logger.warning(
+                "guard refused write resource=%s id=%s code=%s",
+                resource.value,
+                existing_id,
+                exc.code.value,
+            )
+            raise
 
     def _is_own_name(self, name: Any) -> bool:
         return isinstance(name, str) and name.startswith(self._prefix)

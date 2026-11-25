@@ -38,9 +38,8 @@
     "offer_not_active": "This offer is removed. Bring it back first.",
     "nothing_to_push": "There is nothing to push in this stream.",
     "stream_duplicate_offers": "Stream #{kt_stream_id} in Keitaro contains the same offer more than once ({offer_ids}). Fix it in Keitaro, then fetch again.",
-    "push_blocked": "This stream cannot be pushed yet.",
     "shares_sum_not_100": "The shares of this stream do not add up to 100%. Recalculate them before pushing.",
-    "stream_changed_in_keitaro": "This stream was changed in Keitaro after the last fetch. Press “Fetch streams from KT” (your unpublished changes here are kept), review, and push again."
+    "stream_changed_in_keitaro": "This stream was changed in Keitaro after the last fetch. Press “Fetch streams from KT”, review, and push again."
   },
   "create": {
     "title": "New campaign",
@@ -51,27 +50,27 @@
     "geo_placeholder": "MX,AU,RO,...",
     "offer": "Offer",
     "offer_placeholder": "search by name or enter an offer id",
-    "offer_no_name": "Offer #{id} (name is hidden from your role)",
-    "offer_selected": "Selected: {label}",
     "domain": "Domain",
     "group": "Group",
     "traffic_source": "Traffic source",
     "submit": "Create",
     "submitting": "Creating…",
-    "done": "Campaign created",
-    "open_in_keitaro": "View in KT",
-    "streams": "Streams",
-    "open_editor": "Open in editor"
+    "option": "{name} (#{id})"
   },
   "campaigns": {
     "title": "Campaigns",
-    "empty": "No campaigns yet. Create one above.",
-    "open": "Open editor",
+    "fetch_from_kt": "Fetch campaigns from KT",
+    "new": "+ New campaign",
+    "empty": "No campaigns here yet. Press “Fetch campaigns from KT” to add existing ones, or “+ New campaign” to create one.",
+    "importable_title": "In Keitaro, not added yet",
+    "importable_empty": "Keitaro has no campaigns of yours that are not in the list already.",
+    "add": "Add",
+    "kt_id": "#{id}",
     "loading": "Loading…",
-    "fetched": "fetched {time}"
+    "fetched": "fetched {time}",
+    "not_fetched": "not fetched yet"
   },
   "editor": {
-    "back": "Back to campaigns",
     "fetch": "Fetch streams from KT",
     "fetching": "Fetching…",
     "view_in_kt": "View in KT",
@@ -92,9 +91,8 @@
     "bring_back": "Bring back",
     "pin": "Pin",
     "unpin": "Unpin",
-    "pinned": "Pinned",
     "share_title": "Click to set the share by hand (pins it)",
-    "no_access": "#{id} — no access",
+    "name_unavailable": "#{id} — name unavailable",
     "removed": "removed",
     "preview": "preview",
     "warning": {
@@ -102,8 +100,17 @@
     },
     "share_value": "{value}%",
     "recalculate": "Recalculate shares",
-    "checking": "Checking Keitaro for changes…",
     "changed_in_keitaro": "Changed in Keitaro",
-    "conflict": "Conflict: changed in Keitaro and here"
+    "conflict": "Conflict: changed in Keitaro and here",
+    "empty_in_keitaro": "This campaign has no streams in Keitaro.",
+    "not_fetched": "Not fetched yet",
+    "first_fetch_failed": "The campaign is saved, but its streams could not be loaded: {reason} They will appear after “Fetch streams from KT”.",
+    "apply": "Apply",
+    "already_in_stream": "already in stream",
+    "draft_kept": "Your unpublished changes here are kept."
+  },
+  "nav": {
+    "campaigns": "Campaigns",
+    "new_campaign": "New campaign"
   }
 }

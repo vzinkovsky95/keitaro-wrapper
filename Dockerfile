@@ -19,5 +19,12 @@ COPY migrations ./migrations
 COPY tests ./tests
 COPY --from=frontend /frontend/dist ./static
 
+# Приложение работает не от root. Код остаётся root-овым (приложение его не меняет); своему
+# пользователю отданы только каталоги кэша pytest и ruff — тесты и линтер гоняются в этом образе.
+RUN useradd --create-home --uid 10001 app \
+    && mkdir .pytest_cache .ruff_cache \
+    && chown app:app .pytest_cache .ruff_cache
+USER app
+
 # Миграции накатываются при каждом старте, потом поднимается сервер.
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
