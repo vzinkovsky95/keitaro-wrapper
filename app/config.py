@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     keitaro_read_timeout: float
     keitaro_page_size: int  # сколько кампаний просить за один GET /campaigns
     offers_cache_ttl: float  # сколько секунд держать список офферов в памяти
+    dictionaries_cache_ttl: float  # то же для доменов, групп и источников
+
+    # --- сигналы расширения браузера ---
+    signal_token: SecretStr  # пустой — сигналы не принимаются вовсе
+    sse_keepalive_seconds: float  # как часто слать «пустышку» в открытый поток событий
 
     campaign_prefix: str
     default_domain_id: int

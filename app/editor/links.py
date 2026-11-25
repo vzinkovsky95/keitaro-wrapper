@@ -1,5 +1,6 @@
 """Общие операции над связками потока: пересчёт долей и подтягивание «опубликованного».
 
+display_order — порядок офферов потока, один для показа, пересчёта долей и Push.
 recalc — пересчёт желаемых долей после НАШЕЙ операции (Add/Remove/Bring back/Pin).
 sync_published — запись того, что сейчас в Keitaro, в «опубликованную» половину
 (при Fetch и после Push). Сам Fetch доли не пересчитывает: доли из Keitaro берём как есть.
@@ -36,13 +37,34 @@ def weight_items(links: list[StreamOffer]) -> list[WeightItem]:
     ]
 
 
-def recalc(links: list[StreamOffer]) -> WeightsResult:
-    """Пересчитывает желаемые доли. Убранные получают 0 и теряют пин (Remove снимает пин)."""
+def display_order(snapshot: dict[str, Any], links: list[StreamOffer]) -> list[StreamOffer]:
+    """Активные — в порядке Keitaro (как в снимке последнего Fetch/Push); добавленные у нас и
+    ещё не отправленные — следом, в порядке добавления (по id); убранные — в конце."""
+    in_keitaro = {
+        raw.get("offer_id"): index
+        for index, raw in enumerate(snapshot.get("offers") or [])
+        if isinstance(raw, dict)
+    }
+
+    def place(link: StreamOffer) -> tuple[int, int]:
+        if not link.desired_active:
+            return 2, link.id
+        if link.kt_offer_id in in_keitaro:
+            return 0, in_keitaro[link.kt_offer_id]
+        return 1, link.id
+
+    return sorted(links, key=place)
+
+
+def recalc(stream: Stream, links: list[StreamOffer]) -> WeightsResult:
+    """Пересчитывает желаемые доли. Убранные получают 0 и теряют пин (Remove снимает пин).
+    Остаток от деления достаётся первым в порядке display_order."""
     for link in links:
         if not link.desired_active:
             link.pinned = False
             link.desired_share = 0
-    result = distribute(weight_items(links))  # может отказать: pins_exceed_100
+    # может отказать: pins_exceed_100
+    result = distribute(weight_items(display_order(stream.kt_snapshot, links)))
     for link in links:
         link.desired_share = result.shares[link.id]
     return result

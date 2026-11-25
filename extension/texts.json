@@ -1,0 +1,53 @@
+{
+  "title": "Keitaro wrapper signals",
+  "status": {
+    "label": "Wrapper",
+    "none": "no signal sent yet",
+    "ok": "connected",
+    "unauthorized": "wrong signal token",
+    "unreachable": "unavailable",
+    "not_configured": "fill in the settings",
+    "no_access": "no access to the sites — press Save and allow it"
+  },
+  "settings": {
+    "title": "Settings",
+    "tracker": "Keitaro address",
+    "tracker_placeholder": "https://tracker.example.com",
+    "wrapper": "Wrapper address",
+    "wrapper_placeholder": "http://localhost:8000",
+    "token": "Signal token (SIGNAL_TOKEN)",
+    "mode": "Mode",
+    "mode_emulator": "Emulator",
+    "mode_keitaro": "Keitaro",
+    "save": "Save",
+    "saved": "Saved. Access to both addresses is granted.",
+    "denied": "Saved, but access to the sites was not granted, so nothing will be noticed.",
+    "bad_address": "Enter both addresses starting with http:// or https://",
+    "draft_hint": "What you type is kept even if this window closes. Press Save to apply it."
+  },
+  "log": {
+    "title": "Last signals",
+    "empty": "No signals yet.",
+    "time": "Time",
+    "campaign": "Campaign",
+    "stream": "Stream",
+    "delivered": "Delivered",
+    "list": "campaign list",
+    "none": "—",
+    "yes": "yes",
+    "no": "no"
+  },
+  "last_sent": {
+    "title": "Last sent JSON",
+    "empty": "Nothing sent yet."
+  },
+  "privacy": {
+    "title": "What the extension sees",
+    "sees": "Only the address and method of the admin requests to your Keitaro, and the tab address (for the campaign id).",
+    "batch": "The browser hands over a request body only for ?batch packets of a real Keitaro (the emulator does not send them). Such a packet may contain anything you save in the admin; in Keitaro mode only the method of each item is checked. The body is not stored or sent anywhere.",
+    "not": "It does not read passwords, cookies or the Keitaro API key.",
+    "knows": "It only knows the wrapper signal token.",
+    "sends": "It sends only campaign_id and stream_id."
+  },
+  "open_in_tab": "Open settings in a tab"
+}

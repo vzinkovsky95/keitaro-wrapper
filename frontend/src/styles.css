@@ -102,6 +102,20 @@ button.plain {
   background: none;
 }
 
+/* синий: «в Keitaro сохраняли» — плашка и пометка */
+.notice-blue,
+.badge-blue {
+  background: var(--blue-bg);
+  border: 1px solid var(--blue);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
+}
+
+.badge-blue {
+  font-size: 12px;
+  padding-block: 1px;
+}
+
 .muted {
   color: var(--text-muted);
 }

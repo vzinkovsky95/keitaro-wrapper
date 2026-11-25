@@ -4,7 +4,10 @@
 campaigns          — наши кампании (созданы обёрткой или импортированы из Keitaro): id в
                      Keitaro (он и определяет кампанию; имена могут повторяться), имя, когда
                      заведена у нас и когда мы последний раз тянули её потоки (fetched_at;
-                     пусто — ещё ни разу).
+                     пусто — ещё ни разу); kt_changed_at — когда пришёл сигнал по кампании в целом.
+campaign_list_state — одна строка (id = 1) про список кампаний: kt_changed_at — сигнал «в
+                     Keitaro что-то сохраняли» не про наши кампании, fetched_at — когда нажимали
+                     «Fetch campaigns from KT». Строку вставляет миграция.
 campaign_creations — журнал попыток создания. Строка пишется ДО первой записи в Keitaro и
                      обновляется по ходу, поэтому после сбоя (или падения самого приложения)
                      видно, что было создано и убрано ли: status=started без финала — повод
@@ -35,6 +38,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    SmallInteger,
     String,
     UniqueConstraint,
     false,
@@ -65,6 +69,17 @@ class Campaign(Base):
     name: Mapped[str] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Сигнал расширения по кампании без известного потока: синяя вся кампания.
+    kt_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CampaignListState(Base):
+    __tablename__ = "campaign_list_state"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_campaign_list_state_single_row"),)
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    kt_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CampaignCreation(Base):
@@ -94,7 +109,7 @@ class Stream(Base):
     kt_missing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Когда мы убедились, что поток в Keitaro отличается от снимка (контрольное чтение).
     # Синий цвет: kt_changed_at > campaigns.fetched_at; Fetch двигает fetched_at вперёд и
-    # тем самым гасит синий. В итерации 7 то же поле будет писать сигнал расширения браузера.
+    # тем самым гасит синий. То же поле пишет сигнал расширения браузера (app/signals.py).
     kt_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -125,7 +140,7 @@ class StreamOffer(Base):
         CheckConstraint("NOT pinned OR desired_active", name="ck_pinned_only_active"),
     )
 
-    # id растёт в порядке добавления: по нему раздаётся остаток доли (34/33/33)
+    # id растёт в порядке добавления: так стоят добавленные у нас и ещё не отправленные офферы
     id: Mapped[int] = mapped_column(primary_key=True)
     stream_id: Mapped[int] = mapped_column(ForeignKey("streams.id", ondelete="CASCADE"))
     kt_offer_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("offers.kt_offer_id"))

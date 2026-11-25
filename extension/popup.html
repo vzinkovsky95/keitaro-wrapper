@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <!-- Все видимые тексты подставляет popup.js из texts.json по атрибутам data-text. -->
+    <h1 data-text="title"></h1>
+    <p><span data-text="status.label"></span>: <strong id="status"></strong></p>
+    <p id="open-in-tab" hidden><a href="#" data-text="open_in_tab"></a></p>
+
+    <h2 data-text="settings.title"></h2>
+    <form id="settings">
+      <label>
+        <span data-text="settings.tracker"></span>
+        <input name="tracker" data-placeholder="settings.tracker_placeholder" autocomplete="off" />
+      </label>
+      <label>
+        <span data-text="settings.wrapper"></span>
+        <input name="wrapper" data-placeholder="settings.wrapper_placeholder" autocomplete="off" />
+      </label>
+      <label>
+        <span data-text="settings.token"></span>
+        <input name="token" type="password" autocomplete="off" />
+      </label>
+      <label>
+        <span data-text="settings.mode"></span>
+        <select name="mode">
+          <option value="emulator" data-text="settings.mode_emulator"></option>
+          <option value="keitaro" data-text="settings.mode_keitaro"></option>
+        </select>
+      </label>
+      <p class="muted" data-text="settings.draft_hint"></p>
+      <button type="submit" data-text="settings.save"></button>
+      <p id="message"></p>
+    </form>
+
+    <h2 data-text="log.title"></h2>
+    <p id="log-empty" class="muted" data-text="log.empty"></p>
+    <table id="log">
+      <thead>
+        <tr>
+          <th data-text="log.time"></th>
+          <th data-text="log.campaign"></th>
+          <th data-text="log.stream"></th>
+          <th data-text="log.delivered"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <h2 data-text="last_sent.title"></h2>
+    <pre id="last-sent"></pre>
+
+    <h2 data-text="privacy.title"></h2>
+    <ul class="muted">
+      <li data-text="privacy.sees"></li>
+      <li data-text="privacy.batch"></li>
+      <li data-text="privacy.not"></li>
+      <li data-text="privacy.knows"></li>
+      <li data-text="privacy.sends"></li>
+    </ul>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

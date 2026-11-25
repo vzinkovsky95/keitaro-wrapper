@@ -11,11 +11,19 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 
 from app.config import get_settings
 from tests.helpers import drop_database, ensure_database
 
-TABLES = {"campaigns", "campaign_creations", "streams", "offers", "stream_offers"}
+TABLES = {
+    "campaigns",
+    "campaign_creations",
+    "streams",
+    "offers",
+    "stream_offers",
+    "campaign_list_state",
+}
 
 
 @pytest.fixture
@@ -69,3 +77,18 @@ def test_downgrade_of_0005_fills_empty_fetched_at(scratch: tuple[Config, Engine]
     run(engine, "INSERT INTO campaigns (kt_campaign_id, name) VALUES (1, 'a')")
     command.downgrade(cfg, "0004")
     assert run(engine, "SELECT fetched_at = created_at FROM campaigns") == [(True,)]
+
+
+def test_0006_inserts_the_single_list_row_and_can_be_downgraded(
+    scratch: tuple[Config, Engine],
+) -> None:
+    cfg, engine = scratch
+    command.upgrade(cfg, "head")
+    assert run(engine, "SELECT id, kt_changed_at, fetched_at FROM campaign_list_state") == [
+        (1, None, None)
+    ]
+    with pytest.raises(IntegrityError):
+        run(engine, "INSERT INTO campaign_list_state (id) VALUES (2)")
+    command.downgrade(cfg, "0005")
+    assert "campaign_list_state" not in inspect(engine).get_table_names()
+    assert "kt_changed_at" not in {c["name"] for c in inspect(engine).get_columns("campaigns")}

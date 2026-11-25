@@ -4,6 +4,7 @@
 из полей базы — в базе оно не хранится.
 """
 
+from datetime import datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -11,7 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.editor.links import ensure_can_push, halves, stream_is_dirty, weight_items
+from app.editor.links import (
+    display_order,
+    ensure_can_push,
+    halves,
+    stream_is_dirty,
+    weight_items,
+)
 from app.editor.ops import is_editable
 from app.editor.store import links_of, streams_of
 from app.errors import AppError, ErrorCode
@@ -30,19 +37,31 @@ def _site_origin(admin_url: str) -> str:
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
-def campaign_summary(campaign: Campaign, settings: Settings) -> dict[str, Any]:
+def latest_mark(*marks: datetime | None) -> datetime | None:
+    """Самая поздняя из пометок «в Keitaro сохраняли» (None — ни одной)."""
+    return max((mark for mark in marks if mark is not None), default=None)
+
+
+def campaign_summary(session: Session, campaign: Campaign, settings: Settings) -> dict[str, Any]:
+    # синяя кампания: пометка на ней самой или на любом из её потоков
+    mark = latest_mark(
+        campaign.kt_changed_at, *(s.kt_changed_at for s in streams_of(session, campaign))
+    )
     return {
         "id": campaign.id,
         "kt_campaign_id": campaign.kt_campaign_id,
         "name": campaign.name,
         "fetched_at": campaign.fetched_at.isoformat() if campaign.fetched_at else None,
         "admin_url": campaign_admin_url(settings, campaign.kt_campaign_id),
+        "changed_in_keitaro": has_unfetched_changes(mark, campaign.fetched_at),
+        # сигнал по кампании в целом (без потока): о нём говорит баннер над потоками
+        "changed_as_a_whole": has_unfetched_changes(campaign.kt_changed_at, campaign.fetched_at),
     }
 
 
 def campaign_list(session: Session, settings: Settings) -> list[dict[str, Any]]:
     query = select(Campaign).order_by(Campaign.id.desc())
-    return [campaign_summary(campaign, settings) for campaign in session.scalars(query)]
+    return [campaign_summary(session, c, settings) for c in session.scalars(query)]
 
 
 def _offer_view(link: StreamOffer, offer: Offer, origin: str) -> dict[str, Any]:
@@ -61,9 +80,12 @@ def _offer_view(link: StreamOffer, offer: Offer, origin: str) -> dict[str, Any]:
 
 
 def stream_view(session: Session, stream: Stream, settings: Settings) -> dict[str, Any]:
-    links = links_of(session, stream)
-    fetched_at = session.get(Campaign, stream.campaign_id).fetched_at
-    changed_in_keitaro = has_unfetched_changes(stream.kt_changed_at, fetched_at)
+    links = display_order(stream.kt_snapshot, links_of(session, stream))
+    campaign = session.get(Campaign, stream.campaign_id)
+    fetched_at = campaign.fetched_at
+    # сигнал по кампании в целом красит все её потоки
+    mark = latest_mark(stream.kt_changed_at, campaign.kt_changed_at)
+    changed_in_keitaro = has_unfetched_changes(mark, fetched_at)
     offers = {o.kt_offer_id: o for o in session.scalars(select(Offer))}
     origin = _site_origin(settings.keitaro_admin_url)
 
@@ -94,7 +116,7 @@ def stream_view(session: Session, stream: Stream, settings: Settings) -> dict[st
         "editable": editable and not missing,
         "color": stream_color(
             [halves(link) for link in links],
-            kt_changed_at=stream.kt_changed_at,
+            kt_changed_at=mark,
             fetched_at=fetched_at,
         ).value,
         "changed_in_keitaro": changed_in_keitaro,
@@ -107,6 +129,6 @@ def stream_view(session: Session, stream: Stream, settings: Settings) -> dict[st
 
 def campaign_view(session: Session, campaign: Campaign, settings: Settings) -> dict[str, Any]:
     return {
-        "campaign": campaign_summary(campaign, settings),
+        "campaign": campaign_summary(session, campaign, settings),
         "streams": [stream_view(session, s, settings) for s in streams_of(session, campaign)],
     }

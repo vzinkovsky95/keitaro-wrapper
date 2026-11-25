@@ -2,6 +2,7 @@
 .git
 **/node_modules
 frontend/dist
+extension
 **/__pycache__
 .pytest_cache
 .ruff_cache

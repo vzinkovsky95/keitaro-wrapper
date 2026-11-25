@@ -14,7 +14,13 @@ from sqlalchemy.orm import Session
 
 from app.db import transaction
 from app.editor.check import check_before_push
-from app.editor.links import ensure_can_push, parse_links, stream_is_dirty, sync_published
+from app.editor.links import (
+    display_order,
+    ensure_can_push,
+    parse_links,
+    stream_is_dirty,
+    sync_published,
+)
 from app.editor.ops import require_editable
 from app.editor.store import get_stream, links_of
 from app.errors import AppError, ErrorCode
@@ -25,7 +31,8 @@ from app.models import Stream
 def push_stream(kt: KeitaroClient, session: Session, stream_id: int) -> Stream:
     stream = get_stream(session, stream_id)
     require_editable(stream)
-    links = links_of(session, stream)
+    # в Keitaro офферы уходят в том же порядке, в каком показаны: уже стоявшие не переставляются
+    links = display_order(stream.kt_snapshot, links_of(session, stream))
     if not stream_is_dirty(links):
         raise AppError(ErrorCode.NOTHING_TO_PUSH, 409, {"stream_id": stream.id})
     ensure_can_push(links)

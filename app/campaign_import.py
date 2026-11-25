@@ -3,20 +3,24 @@
 Только по нажатию, без таймеров. «Наша» кампания — имя начинается с CAMPAIGN_PREFIX; кампанию
 определяет её id в Keitaro (имена могут повторяться).
   * list_importable — GET /campaigns страницами до конца; наши, которых ещё нет в базе;
+    заодно отмечает, что список читали (гасит плашку сигнала);
   * import_campaign — GET кампании (имя и «наша ли» берём у Keitaro, а не из запроса браузера),
     строка в базе и сразу обычный Fetch. Уже заведённая — возвращается без запросов.
 """
 
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.db import transaction
 from app.editor.fetch import first_fetch
 from app.errors import AppError, ErrorCode
 from app.keitaro import KeitaroClient
 from app.models import Campaign
+from app.signals import list_state
 
 
 def _is_own(campaign: dict[str, Any], prefix: str) -> bool:
@@ -41,7 +45,10 @@ def _all_campaigns(kt: KeitaroClient, page_size: int) -> list[dict[str, Any]]:
 def list_importable(
     kt: KeitaroClient, session: Session, settings: Settings
 ) -> list[dict[str, Any]]:
+    started = datetime.now(UTC)  # до чтения — по той же причине, что и в Fetch кампании
     campaigns = _all_campaigns(kt, settings.keitaro_page_size)
+    with transaction(session):
+        list_state(session).fetched_at = started  # гасит плашку «в Keitaro есть изменения»
     known = set(session.scalars(select(Campaign.kt_campaign_id)))
     return [
         {"kt_campaign_id": c["id"], "name": c["name"]}

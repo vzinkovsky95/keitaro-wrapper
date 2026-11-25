@@ -34,6 +34,8 @@ class ErrorCode(StrEnum):
     # Страж записи: кампания не наша (имя без префикса) — запрос в Keitaro не ушёл
     CAMPAIGN_NOT_OWN = "campaign_not_own"
     RESOURCE_NOT_WRITABLE = "resource_not_writable"  # для типа ресурса нет правила владения
+    # Сигналы расширения браузера
+    SIGNAL_UNAUTHORIZED = "signal_unauthorized"  # 401: нет токена сигналов или он неверный
     # Создаватор кампаний
     CAMPAIGN_NAME_TAKEN = "campaign_name_taken"  # такая кампания уже есть в нашей таблице
     GEO_REQUIRED = "geo_required"

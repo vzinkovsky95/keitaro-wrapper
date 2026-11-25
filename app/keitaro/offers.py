@@ -9,14 +9,13 @@ all() — весь список офферов, он большой (~100 КБ),
 новый оффер). Ошибки не запоминаются.
 """
 
-import threading
-import time
 from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
 from app.errors import AppError, ErrorCode
+from app.keitaro.cache import Cached
 from app.keitaro.http import KeitaroHttp
 
 
@@ -35,22 +34,12 @@ class OfferLookup:
 class Offers:
     def __init__(self, http: KeitaroHttp, cache_ttl: float):
         self._http = http
-        self._ttl = cache_ttl
-        self._cached: list[dict[str, Any]] = []
-        self._expires_at: float | None = None
-        self._lock = threading.Lock()  # два одновременных поиска — всё равно один GET
+        self._list = Cached(cache_ttl, lambda: http.get_list("/offers"))
 
     def all(self, required_ids: Collection[int] = ()) -> list[dict[str, Any]]:
-        with self._lock:
-            now = time.monotonic()
-            if (
-                self._expires_at is None
-                or now >= self._expires_at
-                or not {offer["id"] for offer in self._cached}.issuperset(required_ids)
-            ):
-                self._cached = self._http.get_list("/offers")
-                self._expires_at = now + self._ttl
-            return self._cached
+        return self._list.get(
+            lambda offers: {offer["id"] for offer in offers}.issuperset(required_ids)
+        )
 
     def get(self, offer_id: int) -> OfferLookup:
         try:

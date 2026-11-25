@@ -20,7 +20,7 @@ class KeitaroClient:
     def __init__(self, settings: Settings):
         self._http = KeitaroHttp(settings)
         guard = WriteGuard(self._http, settings.campaign_prefix)
-        self.dictionaries = Dictionaries(self._http)
+        self.dictionaries = Dictionaries(self._http, settings.dictionaries_cache_ttl)
         self.offers = Offers(self._http, settings.offers_cache_ttl)
         self.campaigns = Campaigns(self._http, guard)
         self.streams = Streams(self._http, guard)

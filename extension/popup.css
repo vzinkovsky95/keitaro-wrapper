@@ -1,0 +1,59 @@
+/* Стили окошка расширения: палитра переменными, как во фронте обёртки. */
+:root {
+  --text: #1d1d1f;
+  --text-muted: #666;
+  --bg: #fff;
+  --bg-muted: #eee;
+  --border: #ccc;
+  --primary-bg: #bcd2f5;
+  --error: #b00020;
+  --ok: #2e7d32;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --radius: 4px;
+}
+
+body {
+  width: 420px;
+  margin: var(--space-3);
+  font: 13px system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+h1 { font-size: 15px; margin: 0 0 var(--space-2); }
+h2 { font-size: 13px; margin: var(--space-3) 0 var(--space-1); }
+form { display: grid; gap: var(--space-2); }
+label { display: grid; gap: var(--space-1); }
+
+input,
+select,
+button {
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+button { background: var(--primary-bg); cursor: pointer; }
+/* заметная ссылка «открыть настройки во вкладке» */
+#open-in-tab a {
+  display: block;
+  padding: var(--space-2);
+  text-align: center;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--primary-bg);
+  border-radius: var(--radius);
+}
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: var(--space-1); border-bottom: 1px solid var(--border); }
+pre { background: var(--bg-muted); padding: var(--space-2); margin: 0; white-space: pre-wrap; }
+ul { padding-left: 18px; margin: 0; }
+p { margin: var(--space-1) 0; }
+
+.muted { color: var(--text-muted); }
+.ok { color: var(--ok); }
+.bad { color: var(--error); }
+[hidden] { display: none; }

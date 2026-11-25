@@ -34,7 +34,7 @@ def streams_of(session: Session, campaign: Campaign) -> list[Stream]:
 
 
 def links_of(session: Session, stream: Stream) -> list[StreamOffer]:
-    """Связки потока в порядке добавления (по id) — в этом порядке раздаётся остаток доли."""
+    """Связки потока по id. Порядок показа и раздачи остатка — links.display_order."""
     query = select(StreamOffer).where(StreamOffer.stream_id == stream.id)
     return list(session.scalars(query.order_by(StreamOffer.id)))
 

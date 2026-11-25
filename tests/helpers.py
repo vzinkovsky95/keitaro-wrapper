@@ -11,6 +11,7 @@ from sqlalchemy.engine import make_url
 BASE = "https://keitaro.test/admin_api/v1"
 BASE_PATH = urlparse(BASE).path  # "/admin_api/v1": приставка, которую клиент добавляет к путям
 KEY = "unit-test-key"
+SIGNAL_TOKEN = "unit-signal-token"
 PREFIX = "test_unit_"
 FIXTURES = Path(__file__).parent / "fixtures"
 

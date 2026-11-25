@@ -50,7 +50,7 @@ def test_list_reads_all_pages_and_shows_only_our_unknown_campaigns(
     for offset, page in pages.items():
         kt.get("/campaigns", params={"offset": offset, "limit": 2}).respond(200, json=page)
 
-    response = api.get("/api/keitaro-campaigns")
+    response = api.post("/api/keitaro-campaigns")
 
     assert response.json() == [
         {"kt_campaign_id": 5, "name": f"{PREFIX}twin"},
@@ -65,7 +65,7 @@ def test_list_stops_if_keitaro_ignores_the_offset(
 ) -> None:
     page_size(settings, 1)
     kt.get("/campaigns").respond(200, json=[kt_campaign(1, f"{PREFIX}a")])
-    assert len(api.get("/api/keitaro-campaigns").json()) == 1
+    assert len(api.post("/api/keitaro-campaigns").json()) == 1
     assert len(kt.calls) == 2
 
 

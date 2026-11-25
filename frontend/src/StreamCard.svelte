@@ -1,8 +1,11 @@
 <!--
-  Карточка потока. Цвет рамки показывает состояние: жёлтый — есть неотправленное, синий — поток
-  изменили в Keitaro (нужен Fetch), оранжевый — и то и другое (конфликт, Push заблокирован),
+  Карточка потока. Цвет рамки показывает состояние: жёлтый — есть неотправленное, синий — в
+  Keitaro сохраняли (нажать Fetch, чтобы проверить), оранжевый — и то и другое (конфликт, Push заблокирован),
   серый — поток удалён в Keitaro. Поток без офферов показывается только именем. Кнопки Push/Cancel
   активны, пока поток жёлтый; сервер возвращает can_push и причину отказа (push_error).
+  Одно событие подписано один раз: синюю метку на карточке не ставим, если о сохранении уже
+  говорит баннер кампании (announced), а объяснение под Push про сохранение в Keitaro появляется
+  только после настоящей попытки Push.
 -->
 <script>
   import { t, errorText } from './i18n.js';
@@ -12,12 +15,25 @@
   import OfferPicker from './OfferPicker.svelte';
   import OfferRow from './OfferRow.svelte';
 
-  let { stream, showAll, onchange, onrefresh } = $props();
+  let { stream, showAll, announced, onchange, onrefresh } = $props();
 
   let busy = $state(false);
   let error = $state(null);
   let picked = $state(null);
   let pickerKey = $state(0);
+  let refused = $state(false); // Push отказан: поток изменён в Keitaro
+
+  // Fetch погасил синий — прежний отказ больше ни о чём не говорит.
+  $effect(() => {
+    if (!stream.changed_in_keitaro) refused = false;
+  });
+
+  // Что объяснить под кнопкой Push (null — нечего).
+  const pushHint = $derived.by(() => {
+    if (!stream.push_error) return null;
+    if (stream.push_error === 'stream_changed_in_keitaro') return refused ? stream.push_error : null;
+    return yellow ? stream.push_error : null;
+  });
 
   const locked = $derived(busy || stream.missing);
   const visibleOffers = $derived(stream.offers.filter((o) => o.active || showAll));
@@ -34,6 +50,7 @@
     } catch (e) {
       if (e.code === 'stream_changed_in_keitaro') {
         await onrefresh(); // сервер пометил поток: перечитываем, причина будет в самой карточке
+        refused = true;
       } else {
         error = e;
       }
@@ -64,7 +81,7 @@
     {#if stream.color === 'orange'}
       <span class="badge">{t('editor.conflict')}</span>
     {:else if stream.color === 'blue'}
-      <span class="badge">{t('editor.changed_in_keitaro')}</span>
+      {#if !announced}<span class="badge">{t('editor.saved_in_keitaro')}</span>{/if}
     {:else if yellow}
       <span class="badge">{t('editor.unpublished')}</span>
     {/if}
@@ -119,12 +136,12 @@
       >
         {busy ? t('editor.pushing') : t('editor.push')}
       </button>
-      {#if stream.push_error && (yellow || stream.changed_in_keitaro)}
+      {#if pushHint}
         <span class="error">
-          {errorText({ code: stream.push_error, details: {} })}
+          {errorText({ code: pushHint, details: {} })}
           {#if stream.color === 'orange'}{t('editor.draft_kept')}{/if}
         </span>
-        {#if stream.push_error === 'shares_sum_not_100'}
+        {#if pushHint === 'shares_sum_not_100'}
           <button type="button" onclick={() => run(() => recalculateStream(stream.id))} disabled={locked}>
             {t('editor.recalculate')}
           </button>

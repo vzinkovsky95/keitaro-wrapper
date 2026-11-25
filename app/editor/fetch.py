@@ -33,13 +33,14 @@ logger = logging.getLogger(__name__)
 
 
 def fetch_campaign(kt: KeitaroClient, session: Session, campaign: Campaign) -> None:
+    # Время берём ДО чтения: сигнал, пришедший пока мы читаем, должен остаться «новее» Fetch.
+    started = datetime.now(UTC)
     kt_streams = kt.streams.of_campaign(campaign.kt_campaign_id)
     # Разбор до записи в базу: ошибка (дубль, кривой ответ) не оставит наполовину обновлённого.
     parsed = {kt_stream["id"]: parse_links(kt_stream) for kt_stream in kt_streams}
     used_offers = {offer_id for links in parsed.values() for _, offer_id, _, _ in links}
     visible_offers = kt.offers.all(used_offers)
 
-    now = datetime.now(UTC)
     with transaction(session):
         for offer in visible_offers:
             ensure_offer(session, offer["id"], offer.get("name"), offer.get("preview_path"))
@@ -59,8 +60,8 @@ def fetch_campaign(kt: KeitaroClient, session: Session, campaign: Campaign) -> N
 
         for gone in known.values():  # были у нас, в Keitaro больше нет
             if gone.kt_missing_at is None:
-                gone.kt_missing_at = now
-        campaign.fetched_at = now
+                gone.kt_missing_at = started
+        campaign.fetched_at = started
 
 
 def first_fetch(kt: KeitaroClient, session: Session, campaign: Campaign) -> str | None:

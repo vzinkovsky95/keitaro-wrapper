@@ -22,7 +22,7 @@ from app.db import get_session
 from app.keitaro import KeitaroClient, get_keitaro
 from app.main import app
 from app.models import Campaign
-from tests.helpers import BASE, KEY, PREFIX, ensure_database
+from tests.helpers import BASE, KEY, PREFIX, SIGNAL_TOKEN, ensure_database
 from tests.world import KT_ID, World
 
 
@@ -71,6 +71,9 @@ def settings() -> Settings:
             "keitaro_admin_url": "https://keitaro.test/admin",
             "keitaro_page_size": 100,
             "offers_cache_ttl": 300,
+            "dictionaries_cache_ttl": 300,
+            "signal_token": SecretStr(SIGNAL_TOKEN),
+            "sse_keepalive_seconds": 15,
             "campaign_prefix": PREFIX,
             "default_domain_id": 1813,
             "default_group_id": 10332,

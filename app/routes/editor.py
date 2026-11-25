@@ -14,6 +14,7 @@ from app.config import Settings, get_settings
 from app.db import get_session
 from app.editor import fetch, ops, push, store, view
 from app.keitaro import KeitaroClient, get_keitaro
+from app.signals import list_changed
 
 router = APIRouter(prefix="/api")
 
@@ -29,6 +30,12 @@ class AddOfferBody(BaseModel):
 class PinBody(BaseModel):
     pinned: bool
     share: int | None = None  # ручной ввод доли: закрепить с этим значением
+
+
+@router.get("/list-state")
+def get_list_state(session: Db) -> dict[str, bool]:
+    """Был ли сигнал про список кампаний после последнего «Fetch campaigns from KT»."""
+    return {"changed_in_keitaro": list_changed(session)}
 
 
 @router.get("/campaigns")

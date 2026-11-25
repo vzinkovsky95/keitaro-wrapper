@@ -1,5 +1,6 @@
 # CI: бэкенд — линтер и тесты на настоящем Postgres (service container); фронт — сборка,
-# проверка svelte-check и тесты node:test теми же скриптами package.json, что и локально.
+# проверка svelte-check и тесты node:test теми же скриптами package.json, что и локально;
+# там же тесты расширения браузера.
 name: ci
 
 on:
@@ -35,6 +36,9 @@ jobs:
       KEITARO_READ_TIMEOUT: "20"
       KEITARO_PAGE_SIZE: "100"
       OFFERS_CACHE_TTL: "300"
+      DICTIONARIES_CACHE_TTL: "300"
+      SIGNAL_TOKEN: ci-signal
+      SSE_KEEPALIVE_SECONDS: "15"
       CAMPAIGN_PREFIX: test_ci_
       DEFAULT_DOMAIN_ID: "1"
       DEFAULT_GROUP_ID: "1"
@@ -74,3 +78,6 @@ jobs:
       - run: npm run build
       - run: npm run check
       - run: npm test
+      # расширение браузера: своих зависимостей нет, только тесты чистых функций
+      - run: npm test
+        working-directory: extension

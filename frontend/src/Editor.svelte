@@ -1,13 +1,15 @@
 <!--
   Экран /campaigns/<id>: Fetch streams from KT, View in KT, Hide removed offers и список потоков.
   Открытие читает только нашу базу — в Keitaro без нажатия ничего не уходит. Новые данные
-  приходят с сервера после каждого действия; тут ничего не считается.
+  приходят с сервера после каждого действия и по сигналу расширения (тогда перечитывается наша
+  база, и потоки синеют без перезагрузки); тут ничего не считается.
 -->
 <script>
   import { onMount } from 'svelte';
   import { t, errorText } from './i18n.js';
   import { getCampaign, fetchStreams } from './api.js';
   import { route } from './router.svelte.js';
+  import { onSignal } from './events.js';
   import StreamCard from './StreamCard.svelte';
 
   let { campaignId } = $props();
@@ -18,21 +20,32 @@
   let showAll = $state(true); // убранные офферы видны серыми, кнопка лишь прячет их
   let firstFetchError = $state(route.flash?.fetchError ?? null);
 
+  // Номер изменения экрана: чтение, начатое раньше действия, не должно затереть его результат.
+  let version = 0;
+
   async function load() {
+    const mine = ++version;
     try {
-      data = await getCampaign(campaignId);
+      const loaded = await getCampaign(campaignId);
+      if (mine === version) data = loaded;
     } catch (e) {
       error = e;
     }
   }
 
-  onMount(load);
+  onMount(() => {
+    load();
+    return onSignal((event) => {
+      if (event === null || event.campaign_id === campaignId) load();
+    });
+  });
 
   async function fetchFromKeitaro() {
     busy = true;
     error = null;
     try {
       data = await fetchStreams(campaignId);
+      version++;
       firstFetchError = null;
     } catch (e) {
       error = e;
@@ -43,6 +56,7 @@
 
   // Действие над потоком вернуло его новый вид — заменяем поток в списке.
   function replaceStream(stream) {
+    version++;
     data.streams = data.streams.map((s) => (s.id === stream.id ? stream : s));
   }
 </script>
@@ -64,6 +78,10 @@
     </small>
   </div>
 
+  {#if data.campaign.changed_as_a_whole}
+    <p class="notice-blue">{t('editor.saved_hint')}</p>
+  {/if}
+
   {#if firstFetchError}
     <p class="warning">
       {t('editor.first_fetch_failed', {
@@ -76,7 +94,13 @@
     <p>{data.campaign.fetched_at ? t('editor.empty_in_keitaro') : t('editor.no_streams')}</p>
   {/if}
   {#each data.streams as stream (stream.id)}
-    <StreamCard {stream} {showAll} onchange={replaceStream} onrefresh={load} />
+    <StreamCard
+      {stream}
+      {showAll}
+      announced={data.campaign.changed_as_a_whole}
+      onchange={replaceStream}
+      onrefresh={load}
+    />
   {/each}
 {/if}
 

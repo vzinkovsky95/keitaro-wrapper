@@ -42,7 +42,8 @@ const post = (path, body) =>
   });
 
 export const getCampaigns = () => call('/api/campaigns');
-export const getImportable = () => call('/api/keitaro-campaigns');
+export const getListState = () => call('/api/list-state');
+export const fetchImportable = () => post('/api/keitaro-campaigns');
 export const importCampaign = (ktCampaignId) =>
   post('/api/campaigns/import', { kt_campaign_id: ktCampaignId });
 export const getCampaign = (id) => call(`/api/campaigns/${id}`);

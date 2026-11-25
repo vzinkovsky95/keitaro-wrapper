@@ -20,13 +20,13 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import AppError, ErrorCode, register_error_handlers
 from app.logs import configure_logging
-from app.routes import campaigns, dictionaries, editor, offers
+from app.routes import campaigns, dictionaries, editor, offers, signals
 
 
 def create_app(static_dir: Path) -> FastAPI:
     app = FastAPI(title="keitaro-wrapper")
     register_error_handlers(app)
-    for module in (dictionaries, offers, campaigns, editor):
+    for module in (dictionaries, offers, campaigns, editor, signals):
         app.include_router(module.router)
 
     @app.get("/api/health")

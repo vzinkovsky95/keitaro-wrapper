@@ -60,13 +60,14 @@ class CampaignImportBody(BaseModel):
     kt_campaign_id: int = Field(gt=0)
 
 
-@router.get("/keitaro-campaigns")
+@router.post("/keitaro-campaigns")
 def importable_campaigns(
     kt: Annotated[KeitaroClient, Depends(get_keitaro)],
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> list[dict[str, object]]:
-    """Наши (по префиксу) кампании из Keitaro, которых ещё нет в базе."""
+    """«Fetch campaigns from KT»: наши (по префиксу) кампании из Keitaro, которых ещё нет в базе.
+    POST, потому что отмечает в базе, что список читали."""
     return list_importable(kt, session, settings)
 
 

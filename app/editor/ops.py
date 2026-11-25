@@ -51,7 +51,7 @@ def add_offer(kt: KeitaroClient, session: Session, stream_id: int, offer_id: int
             links.append(link)
             session.flush()
         link.desired_active, link.pinned, link.desired_share = True, False, 0
-        recalc(links)
+        recalc(stream, links)
     return stream
 
 
@@ -63,7 +63,7 @@ def remove_offer(session: Session, link_id: int) -> Stream:
         raise AppError(ErrorCode.OFFER_NOT_ACTIVE, 409, {"link_id": link.id})
     with transaction(session):
         link.desired_active, link.pinned, link.desired_share = False, False, 0
-        recalc(links_of(session, stream))
+        recalc(stream, links_of(session, stream))
     return stream
 
 
@@ -76,7 +76,7 @@ def bring_back(kt: KeitaroClient, session: Session, link_id: int) -> Stream:
     ensure_offer_addable(kt, link.kt_offer_id)  # то же правило, что при Add
     with transaction(session):
         link.desired_active, link.pinned, link.desired_share = True, False, 0
-        recalc(links_of(session, stream))
+        recalc(stream, links_of(session, stream))
     return stream
 
 
@@ -94,7 +94,7 @@ def set_pin(session: Session, link_id: int, pinned: bool, share: int | None) -> 
         link.pinned = pinned
         if pinned and share is not None:
             link.desired_share = share
-        recalc(links_of(session, stream))
+        recalc(stream, links_of(session, stream))
     return stream
 
 
@@ -105,7 +105,7 @@ def recalculate(session: Session, stream_id: int) -> Stream:
     stream = get_stream(session, stream_id)
     require_editable(stream)
     with transaction(session):
-        recalc(links_of(session, stream))
+        recalc(stream, links_of(session, stream))
     return stream
 
 

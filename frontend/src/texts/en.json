@@ -39,7 +39,8 @@
     "nothing_to_push": "There is nothing to push in this stream.",
     "stream_duplicate_offers": "Stream #{kt_stream_id} in Keitaro contains the same offer more than once ({offer_ids}). Fix it in Keitaro, then fetch again.",
     "shares_sum_not_100": "The shares of this stream do not add up to 100%. Recalculate them before pushing.",
-    "stream_changed_in_keitaro": "This stream was changed in Keitaro after the last fetch. Press “Fetch streams from KT”, review, and push again."
+    "stream_changed_in_keitaro": "Something was saved in Keitaro after the last fetch. Press “Fetch streams from KT” to check, then push again.",
+    "signal_unauthorized": "The signal token is missing or wrong."
   },
   "create": {
     "title": "New campaign",
@@ -68,7 +69,9 @@
     "kt_id": "#{id}",
     "loading": "Loading…",
     "fetched": "fetched {time}",
-    "not_fetched": "not fetched yet"
+    "not_fetched": "not fetched yet",
+    "changed_in_keitaro": "There are changes in Keitaro — press “Fetch campaigns from KT”.",
+    "saved_in_keitaro": "saved in Keitaro"
   },
   "editor": {
     "fetch": "Fetch streams from KT",
@@ -100,14 +103,15 @@
     },
     "share_value": "{value}%",
     "recalculate": "Recalculate shares",
-    "changed_in_keitaro": "Changed in Keitaro",
-    "conflict": "Conflict: changed in Keitaro and here",
+    "conflict": "Conflict with your unpublished changes — fetch to check (they are kept)",
     "empty_in_keitaro": "This campaign has no streams in Keitaro.",
     "not_fetched": "Not fetched yet",
     "first_fetch_failed": "The campaign is saved, but its streams could not be loaded: {reason} They will appear after “Fetch streams from KT”.",
     "apply": "Apply",
     "already_in_stream": "already in stream",
-    "draft_kept": "Your unpublished changes here are kept."
+    "draft_kept": "Your unpublished changes here are kept.",
+    "saved_in_keitaro": "Saved in Keitaro — fetch to check",
+    "saved_hint": "Something was saved in Keitaro. Press “Fetch streams from KT” to check."
   },
   "nav": {
     "campaigns": "Campaigns",

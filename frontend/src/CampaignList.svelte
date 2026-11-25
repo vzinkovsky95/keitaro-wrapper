@@ -2,25 +2,36 @@
   Экран /campaigns: наши кампании (из нашей базы) и две кнопки — «Fetch campaigns from KT»
   (по нажатию показывает наши по префиксу кампании Keitaro, которых у нас ещё нет; клик по
   такой заводит её и сразу открывает в редакторе) и «+ New campaign». Имена в Keitaro могут
-  повторяться, поэтому рядом всегда #id из Keitaro.
+  повторяться, поэтому рядом всегда #id из Keitaro. По сигналу расширения список сам помечает
+  кампании и показывает плашку «в Keitaro есть изменения».
 -->
 <script>
   import { onMount } from 'svelte';
   import { t, errorText } from './i18n.js';
-  import { getCampaigns, getImportable, importCampaign } from './api.js';
+  import { getCampaigns, getListState, fetchImportable, importCampaign } from './api.js';
+  import { onSignal } from './events.js';
   import { link, navigate } from './router.svelte.js';
 
   let campaigns = $state(null);
   let importable = $state(null); // null — «Fetch campaigns from KT» ещё не нажимали
   let error = $state(null);
   let busy = $state(false);
+  let listChanged = $state(false);
 
-  onMount(async () => {
+  // Только наша база: ни при открытии, ни по сигналу запросов в Keitaro нет.
+  async function load() {
     try {
-      campaigns = await getCampaigns();
+      const [list, state] = await Promise.all([getCampaigns(), getListState()]);
+      campaigns = list;
+      listChanged = state.changed_in_keitaro;
     } catch (e) {
       error = e;
     }
+  }
+
+  onMount(() => {
+    load();
+    return onSignal(load);
   });
 
   async function run(action) {
@@ -35,7 +46,11 @@
     }
   }
 
-  const loadImportable = () => run(async () => (importable = await getImportable()));
+  const loadImportable = () =>
+    run(async () => {
+      importable = await fetchImportable();
+      await load(); // плашка гаснет
+    });
 
   const add = (ktCampaignId) =>
     run(async () => {
@@ -56,6 +71,10 @@
   </button>
   {#if busy}<span class="muted">{t('campaigns.loading')}</span>{/if}
 </div>
+
+{#if listChanged}
+  <p class="notice-blue">{t('campaigns.changed_in_keitaro')}</p>
+{/if}
 
 {#if error}
   <p class="error">{errorText(error)}</p>
@@ -99,6 +118,9 @@
             ? t('campaigns.fetched', { time: when(campaign.fetched_at) })
             : t('campaigns.not_fetched')}
         </small>
+        {#if campaign.changed_in_keitaro}
+          <span class="badge-blue">{t('campaigns.saved_in_keitaro')}</span>
+        {/if}
       </li>
     {/each}
   </ul>

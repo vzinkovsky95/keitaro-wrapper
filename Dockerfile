@@ -27,4 +27,6 @@ RUN useradd --create-home --uid 10001 app \
 USER app
 
 # Миграции накатываются при каждом старте, потом поднимается сервер.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# exec — чтобы сигнал остановки получал сам uvicorn; открытые потоки событий (SSE) сами не
+# закрываются, поэтому на завершение им даётся не больше трёх секунд.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 3"]
