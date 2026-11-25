@@ -114,7 +114,7 @@ def cancel(session: Session, stream_id: int) -> Stream:
 
     Строки, которых в Keitaro никогда не было (добавили и не отправили), удаляются.
     Строки «когда-то были в Keitaro» (kt_link_id есть) остаются серыми в архиве.
-    Активный закреплённый оффер остаётся закреплённым на опубликованной доле.
+    Пин остаётся, только если Cancel не меняет долю этого оффера (как и при Fetch).
     """
     stream = get_stream(session, stream_id)
     _require_live(stream)

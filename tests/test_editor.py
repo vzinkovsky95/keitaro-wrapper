@@ -401,7 +401,7 @@ def test_cancel_keeps_offers_that_once_were_in_keitaro_as_gray(world: World) -> 
     assert (world.link(B)["active"], world.link(B)["share"]) == (False, 0)
 
 
-def test_cancel_keeps_an_active_pin_and_does_not_bring_back_a_pin_dropped_by_remove(
+def test_cancel_does_not_bring_back_a_pin_dropped_by_remove(
     world: World,
 ) -> None:
     world.fetch(kt_link(1, A, 50), kt_link(2, B, 50))
@@ -410,8 +410,29 @@ def test_cancel_keeps_an_active_pin_and_does_not_bring_back_a_pin_dropped_by_rem
     world.remove(B)
     world.cancel()
     assert world.shares() == {A: 50, B: 50}
-    assert world.link(A)["pinned"] is True  # остаётся закреплённым на опубликованной доле
+    assert world.link(A)["pinned"] is False  # Cancel сменил долю 100 → 50: пин снят
     assert world.link(B)["pinned"] is False  # Remove снял пин, Cancel его не воскрешает
+
+
+@pytest.mark.parametrize(
+    ("pinned_share", "pin_survives"),
+    [
+        (40, False),  # живой случай: ввели 40, Cancel вернул 33 — это значение никто не закреплял
+        (33, True),  # закрепили то, что и так опубликовано: Cancel долю не меняет
+    ],
+)
+def test_cancel_drops_the_pin_only_if_it_changes_the_share(
+    world: World, pinned_share: int, pin_survives: bool
+) -> None:
+    world.fetch(kt_link(1, A, 34), kt_link(2, B, 33), kt_link(3, C, 33))
+    world.pin(B, share=pinned_share)
+    world.remove(C)  # черновик, который будем отменять: поток жёлтый в обоих случаях
+    assert world.stream()["color"] == "yellow"
+
+    world.cancel()
+
+    assert world.shares() == {A: 34, B: 33, C: 33}
+    assert (world.link(B)["pinned"], world.stream()["color"]) == (pin_survives, "white")
 
 
 def test_cancel_on_a_clean_stream_is_harmless(world: World) -> None:

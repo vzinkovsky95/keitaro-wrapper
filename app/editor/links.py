@@ -82,12 +82,15 @@ def stream_is_dirty(links: list[StreamOffer]) -> bool:
 
 
 def mirror_published(link: StreamOffer) -> None:
-    """желаемое := опубликованное (Keitaro-связка disabled или отсутствующая = убрана у нас)."""
+    """желаемое := опубликованное (Keitaro-связка disabled или отсутствующая = убрана у нас).
+    Так делают Fetch (у нежёлтого потока) и Cancel. Пин остаётся, только если доля от этого не
+    меняется: иначе закреплённым оказалось бы значение, которое никто не закреплял."""
     active = link.published_state == "active"
-    link.desired_active = active
-    link.desired_share = link.published_share if active and link.published_share is not None else 0
-    if not active:
+    share = link.published_share if active and link.published_share is not None else 0
+    if not active or share != link.desired_share:
         link.pinned = False
+    link.desired_active = active
+    link.desired_share = share
 
 
 def _parsed(raw: Any, path: str) -> tuple[int, int, str, int]:
@@ -136,9 +139,8 @@ def sync_published(
 ) -> None:
     """Записывает состояние потока из Keitaro в опубликованную половину связок.
 
-    mirror=True — ещё и желаемое := опубликованное (так делает Fetch у нежёлтого потока).
-    Тогда же снимается пин, если в Keitaro доля закреплённого оффера стала другой: замок
-    нарушили снаружи, и закреплять новое значение без человека нельзя.
+    mirror=True — ещё и желаемое := опубликованное (так делает Fetch у нежёлтого потока); пин
+    при этом снимается, если доля меняется (см. mirror_published).
     Новая в Keitaro связка всегда заводится с желаемым = опубликованному: чужой оффер
     не должен выглядеть как «наш, который надо убрать».
     kt_link_id у пропавшей связки сохраняется: по нему видно, что оффер когда-то был в Keitaro
@@ -161,8 +163,6 @@ def sync_published(
         link.kt_link_id = link_id
         link.published_state = state
         link.published_share = share
-        if mirror and link.pinned and share != link.desired_share:
-            link.pinned = False
         if mirror or is_new:
             mirror_published(link)
     for link in links:
