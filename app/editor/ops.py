@@ -8,7 +8,7 @@ Push (отправка в Keitaro) — в push.py. Любая ошибка от�
 from sqlalchemy.orm import Session
 
 from app.db import transaction
-from app.editor.links import mirror_published, recalc
+from app.editor.links import discard_draft, recalc
 from app.editor.store import ensure_offer, get_link, get_stream, links_of
 from app.errors import AppError, ErrorCode
 from app.keitaro import KeitaroClient
@@ -119,9 +119,5 @@ def cancel(session: Session, stream_id: int) -> Stream:
     stream = get_stream(session, stream_id)
     _require_live(stream)
     with transaction(session):
-        for link in links_of(session, stream):
-            if link.published_state is None and link.kt_link_id is None:
-                session.delete(link)
-            else:
-                mirror_published(link)
+        discard_draft(session, links_of(session, stream))
     return stream

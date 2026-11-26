@@ -83,14 +83,27 @@ def stream_is_dirty(links: list[StreamOffer]) -> bool:
 
 def mirror_published(link: StreamOffer) -> None:
     """желаемое := опубликованное (Keitaro-связка disabled или отсутствующая = убрана у нас).
-    Так делают Fetch (у нежёлтого потока) и Cancel. Пин остаётся, только если доля от этого не
-    меняется: иначе закреплённым оказалось бы значение, которое никто не закреплял."""
+    Так делают Fetch и Cancel. Пин остаётся, только если доля от этого не меняется: иначе
+    закреплённым оказалось бы значение, которое никто не закреплял."""
     active = link.published_state == "active"
     share = link.published_share if active and link.published_share is not None else 0
     if not active or share != link.desired_share:
         link.pinned = False
     link.desired_active = active
     link.desired_share = share
+
+
+def discard_draft(session: Session, links: list[StreamOffer]) -> None:
+    """Сброс неопубликованного: желаемое := опубликованное. Так делают Cancel и Fetch, когда
+    офферы потока изменили в Keitaro. Строки, которых в Keitaro никогда не было (добавили и не
+    отправили), удаляются; строки «когда-то были в Keitaro» (kt_link_id есть) остаются серыми."""
+    for link in list(links):
+        if link.published_state is None and link.kt_link_id is None:
+            session.delete(link)
+            links.remove(link)
+        else:
+            mirror_published(link)
+    session.flush()
 
 
 def _parsed(raw: Any, path: str) -> tuple[int, int, str, int]:
@@ -139,7 +152,7 @@ def sync_published(
 ) -> None:
     """Записывает состояние потока из Keitaro в опубликованную половину связок.
 
-    mirror=True — ещё и желаемое := опубликованное (так делает Fetch у нежёлтого потока); пин
+    mirror=True — ещё и желаемое := опубликованное (так делает Fetch у потока без черновика); пин
     при этом снимается, если доля меняется (см. mirror_published).
     Новая в Keitaro связка всегда заводится с желаемым = опубликованному: чужой оффер
     не должен выглядеть как «наш, который надо убрать».

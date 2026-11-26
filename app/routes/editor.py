@@ -51,8 +51,8 @@ def get_campaign(campaign_id: int, session: Db, settings: Cfg) -> dict[str, Any]
 @router.post("/campaigns/{campaign_id}/fetch")
 def fetch_streams(campaign_id: int, session: Db, settings: Cfg, kt: Kt) -> dict[str, Any]:
     campaign = store.get_campaign(session, campaign_id)
-    fetch.fetch_campaign(kt, session, campaign)
-    return view.campaign_view(session, campaign, settings)
+    discarded = fetch.fetch_campaign(kt, session, campaign)
+    return {**view.campaign_view(session, campaign, settings), "discarded_streams": discarded}
 
 
 @router.post("/streams/{stream_id}/offers")

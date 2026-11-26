@@ -1,14 +1,16 @@
 """Fetch: тянет потоки кампании из Keitaro в нашу базу.
 
-Правила (TASK.md):
+Правила:
   * опубликованное := Keitaro; доли берём как есть, даже «кривые» (46/53), не пересчитываем;
-  * у НЕжёлтого потока желаемое := опубликованное (пропавший в Keitaro оффер сереет);
-    у жёлтого потока черновик не трогаем;
+  * Keitaro главнее обёртки. У потока без черновика желаемое := опубликованное (пропавший в
+    Keitaro оффер сереет). У жёлтого потока черновик остаётся, только пока офферы потока в
+    Keitaro не меняли; поменяли (состав, доли, вкл/выкл) — черновик сброшен, как при Cancel, а
+    id потока возвращается в списке discarded, чтобы экран об этом сказал. Иначе следующий
+    Push молча затёр бы правку, которую человек сделал в админке;
   * поток без офферов сохраняется просто строкой со снимком, содержимое не разбираем;
   * потока в Keitaro больше нет — строка остаётся, kt_missing_at = момент, когда это увидели;
   * один и тот же оффер дважды в потоке — ошибка stream_duplicate_offers, ничего не сохраняем;
-  * у нежёлтого потока пин снимается, если долю закреплённого оффера изменили в Keitaro
-    (см. sync_published).
+  * пин снимается, если долю закреплённого оффера изменили в Keitaro (см. mirror_published).
 Запросы в Keitaro: потоки кампании (1 GET) и, только если список офферов в памяти устарел
 или в нём нет какого-то оффера из потоков, список офферов для названий (ещё 1 GET).
 
@@ -23,7 +25,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.db import transaction
-from app.editor.links import parse_links, stream_is_dirty, sync_published
+from app.editor.changes import changed_fields
+from app.editor.links import discard_draft, parse_links, stream_is_dirty, sync_published
 from app.editor.store import ensure_offer, links_of, streams_of
 from app.errors import AppError, ErrorCode
 from app.keitaro import KeitaroClient
@@ -32,7 +35,8 @@ from app.models import Campaign, Stream
 logger = logging.getLogger(__name__)
 
 
-def fetch_campaign(kt: KeitaroClient, session: Session, campaign: Campaign) -> None:
+def fetch_campaign(kt: KeitaroClient, session: Session, campaign: Campaign) -> list[int]:
+    """Возвращает id наших потоков, у которых черновик сброшен из-за правки в Keitaro."""
     # Время берём ДО чтения: сигнал, пришедший пока мы читаем, должен остаться «новее» Fetch.
     started = datetime.now(UTC)
     kt_streams = kt.streams.of_campaign(campaign.kt_campaign_id)
@@ -45,23 +49,31 @@ def fetch_campaign(kt: KeitaroClient, session: Session, campaign: Campaign) -> N
         for offer in visible_offers:
             ensure_offer(session, offer["id"], offer.get("name"), offer.get("preview_path"))
 
+        discarded: list[int] = []
         known = {stream.kt_stream_id: stream for stream in streams_of(session, campaign)}
         for kt_stream in kt_streams:
             stream = known.pop(kt_stream["id"], None)
             if stream is None:
                 stream = Stream(campaign_id=campaign.id, kt_stream_id=kt_stream["id"])
                 session.add(stream)
+            offers_changed = bool(stream.kt_snapshot) and "offers" in changed_fields(
+                stream.kt_snapshot, kt_stream
+            )
             _update_stream(stream, kt_stream)
             session.flush()
             links = links_of(session, stream)
-            sync_published(
-                session, stream, links, parsed[kt_stream["id"]], mirror=not stream_is_dirty(links)
-            )
+            dirty = stream_is_dirty(links)
+            sync_published(session, stream, links, parsed[kt_stream["id"]], mirror=not dirty)
+            if dirty and offers_changed:
+                discard_draft(session, links)
+                discarded.append(stream.id)
+                logger.info("draft discarded stream=%s: offers changed in Keitaro", stream.id)
 
         for gone in known.values():  # были у нас, в Keitaro больше нет
             if gone.kt_missing_at is None:
                 gone.kt_missing_at = started
         campaign.fetched_at = started
+    return discarded
 
 
 def first_fetch(kt: KeitaroClient, session: Session, campaign: Campaign) -> str | None:

@@ -8,7 +8,7 @@ import json
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.models import Stream, StreamOffer
 from tests.helpers import BASE_PATH, fixture, foreign_campaign
@@ -106,10 +106,22 @@ def test_offer_deleted_in_keitaro_becomes_gray_on_a_clean_stream(world: World) -
 def test_fetch_does_not_touch_the_draft_of_a_yellow_stream(world: World) -> None:
     world.fetch(kt_link(1, A, 100))
     assert world.add(B).status_code == 200  # поток жёлтый: A=50, B=50
-    world.fetch(kt_link(1, A, 100))  # в Keitaro всё как было
+    answer = world.fetch(kt_link(1, A, 100))  # в Keitaro всё как было
     assert world.shares() == {A: 50, B: 50}
     assert world.stream()["color"] == "yellow"
     assert world.link(A)["published_share"] == 100  # опубликованное обновилось
+    assert answer["discarded_streams"] == []
+
+
+def test_offers_changed_in_keitaro_discard_the_draft_of_a_yellow_stream(world: World) -> None:
+    """Keitaro главнее: правку в админке Fetch показывает, а не прячет под черновиком."""
+    world.fetch(kt_link(1, A, 50), kt_link(2, B, 50))
+    world.add(C)  # черновик: A 34 / B 33 / C 33 — поток жёлтый
+    answer = world.fetch(kt_link(1, A, 40), kt_link(2, B, 60))  # в админке поменяли доли
+    assert world.shares() == {A: 40, B: 60}
+    assert all(o["offer_id"] != C for o in world.stream()["offers"])  # не отправленный — отвязан
+    assert world.stream()["color"] == "white"
+    assert answer["discarded_streams"] == [world.stream()["id"]]
 
 
 def test_new_offer_added_in_keitaro_to_a_yellow_stream_is_kept(world: World) -> None:
@@ -117,6 +129,7 @@ def test_new_offer_added_in_keitaro_to_a_yellow_stream_is_kept(world: World) -> 
     world.add(B)
     world.fetch(kt_link(1, A, 100), kt_link(3, C, 0))  # кто-то добавил C в админке
     assert world.link(C)["active"] is True  # чужой оффер не превращаем в «наш, на удаление»
+    assert all(o["offer_id"] != B for o in world.stream()["offers"])  # черновик сброшен
 
 
 def test_disabled_link_in_keitaro_is_gray_for_us(world: World) -> None:
@@ -370,12 +383,24 @@ def test_fetch_drops_the_pin_of_a_clean_stream_only_if_its_share_changed(
     assert world.shares() == shares
 
 
-def test_fetch_keeps_the_pin_and_draft_of_a_yellow_stream(world: World) -> None:
+def test_fetch_keeps_the_pin_and_draft_of_a_yellow_stream_if_keitaro_offers_are_unchanged(
+    world: World,
+) -> None:
     world.fetch(kt_link(1, A, 50), kt_link(2, B, 50))
     world.pin(A, share=34)  # черновик: A 34 (пин), B 66
-    world.fetch(kt_link(1, A, 70), kt_link(2, B, 30))
+    world.fetch(kt_link(1, A, 50), kt_link(2, B, 50))  # офферы в Keitaro те же
     assert world.link(A)["pinned"] is True
     assert world.shares() == {A: 34, B: 66}
+
+
+def test_fetch_drops_the_draft_and_the_pin_when_keitaro_changed_the_pinned_share(
+    world: World,
+) -> None:
+    world.fetch(kt_link(1, A, 50), kt_link(2, B, 50))
+    world.pin(A, share=34)  # черновик: A 34 (пин), B 66
+    world.fetch(kt_link(1, A, 70), kt_link(2, B, 30))  # в админке поменяли доли
+    assert world.link(A)["pinned"] is False
+    assert world.shares() == {A: 70, B: 30}
 
 
 # ====================== Cancel ======================
@@ -494,15 +519,23 @@ def test_push_blocked_when_all_active_are_pinned_and_sum_is_not_100(world: World
     assert not world.put.called
 
 
-def yellow_stream_with_a_foreign_link(world: World) -> None:
-    """Поток жёлтый (мы добавили B), а в Keitaro кто-то добавил C: черновик A50+B50+C1 = 101."""
+def yellow_stream_with_a_broken_sum(world: World) -> None:
+    """Жёлтый поток, у которого доли черновика дают 101: A 50 + B 51.
+
+    Через API такое сейчас не получить: наши операции пересчитывают доли, а Fetch сбрасывает
+    черновик, если офферы в Keitaro поменялись. Страж Push и «Recalculate» всё равно держим —
+    состояние подкладываем прямо в базу.
+    """
     world.fetch(kt_link(1, A, 100))
-    world.add(B)
-    world.fetch(kt_link(1, A, 100), kt_link(3, C, 1))
+    world.add(B)  # A 50 / B 50
+    world.session.execute(
+        update(StreamOffer).where(StreamOffer.kt_offer_id == B).values(desired_share=51)
+    )
+    world.session.flush()
 
 
 def test_push_is_refused_when_active_shares_do_not_add_up_to_100(world: World) -> None:
-    yellow_stream_with_a_foreign_link(world)
+    yellow_stream_with_a_broken_sum(world)
     assert sum(world.shares().values()) == 101
     response = world.push()
     assert (response.status_code, error_code(response)) == (422, "shares_sum_not_100")
@@ -513,23 +546,21 @@ def test_push_is_refused_when_active_shares_do_not_add_up_to_100(world: World) -
 
 
 def test_recalculate_fixes_the_sum_and_unblocks_push(world: World) -> None:
-    yellow_stream_with_a_foreign_link(world)
+    yellow_stream_with_a_broken_sum(world)
     response = world.api.post(f"/api/streams/{world.sid()}/recalculate")
     assert response.status_code == 200
-    assert world.shares() == {A: 34, B: 33, C: 33}
+    assert world.shares() == {A: 50, B: 50}
     assert (world.stream()["push_error"], world.stream()["can_push"]) == (None, True)
     world.put.respond(200, json={})
-    world.keitaro_answers_after_push(
-        kt_streams(kt_link(1, A, 34), kt_link(7, B, 33), kt_link(3, C, 33))[1]
-    )
+    world.keitaro_answers_after_push(kt_streams(kt_link(1, A, 50), kt_link(7, B, 50))[1])
     assert world.push().status_code == 200
 
 
 def test_recalculate_keeps_pins(world: World) -> None:
-    yellow_stream_with_a_foreign_link(world)
+    yellow_stream_with_a_broken_sum(world)
     world.pin(A, share=60)
     world.api.post(f"/api/streams/{world.sid()}/recalculate")
-    assert world.shares() == {A: 60, B: 20, C: 20}
+    assert world.shares() == {A: 60, B: 40}
     assert world.link(A)["pinned"] is True
 
 
@@ -548,7 +579,7 @@ def test_recalculate_is_refused_for_streams_without_offers(world: World) -> None
 
 
 def test_push_of_an_empty_list_is_allowed_when_every_offer_is_removed(world: World) -> None:
-    """Живой замер (в): PUT {"offers": []} — наш код такой Push не блокирует."""
+    """Все офферы убраны: PUT {"offers": []} — такой Push не блокируется."""
     world.fetch(kt_link(1, A, 100))
     world.remove(A)
     world.put.respond(200, json={})

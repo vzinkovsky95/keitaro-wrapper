@@ -1,4 +1,4 @@
-// Таблица «запрос админки → сигнал»: строки — действия из замера админки эмулятора (FACTS.md).
+// Таблица «запрос админки → сигнал»: строки — действия из админки эмулятора, снятые вживую.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { batchHasWrite, campaignFromTab, signalFor } from '../rules.js';

@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from tests.world import DEFAULT_ID, KT_ID, A, B, World, error_code, kt_link, kt_streams
+from tests.world import DEFAULT_ID, KT_ID, A, B, C, World, error_code, kt_link, kt_streams
 
 COUNTRY_DE = [{"name": "country", "mode": "accept", "payload": ["DE"]}]
 
@@ -95,6 +95,24 @@ def test_fetch_resolves_the_conflict_and_keeps_the_draft(world: World) -> None:
     assert world.push().status_code == 200
     body = world.put.calls.last.request.content
     assert b"filters" not in body  # новый фильтр из Keitaro мы не затираем и не отправляем
+
+
+def test_fetch_after_a_conflict_over_offers_shows_keitaro_and_discards_the_draft(
+    world: World,
+) -> None:
+    """Сценарий ролика: черновик + доли поменяли в админке → оранжевый → Fetch → как в Keitaro."""
+    yellow_stream(world)
+    changed_offers = [kt_link(1, A, 100), kt_link(9, C, 0)]  # C добавили в админке
+    world.default_stream.respond(200, json=changed_default(world, offers=changed_offers))
+    world.push()
+    assert world.stream()["color"] == "orange"
+
+    answer = world.fetch(streams=keitaro_changed_stream(world, offers=changed_offers))
+
+    stream = world.stream()
+    assert (stream["color"], stream["can_push"]) == ("white", False)
+    assert world.shares() == {A: 100, C: 0}  # B из черновика отвязан, в Keitaro его не было
+    assert answer["discarded_streams"] == [stream["id"]]
 
 
 def test_service_noise_does_not_block_push(world: World) -> None:

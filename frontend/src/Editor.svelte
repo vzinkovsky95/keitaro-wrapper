@@ -19,6 +19,8 @@
   let busy = $state(false);
   let showAll = $state(true); // убранные офферы видны серыми, кнопка лишь прячет их
   let firstFetchError = $state(route.flash?.fetchError ?? null);
+  // Потоки, у которых последний Fetch сбросил черновик: плашка до следующего Fetch или действия.
+  let discarded = $state([]);
 
   // Номер изменения экрана: чтение, начатое раньше действия, не должно затереть его результат.
   let version = 0;
@@ -44,7 +46,9 @@
     busy = true;
     error = null;
     try {
-      data = await fetchStreams(campaignId);
+      const fetched = await fetchStreams(campaignId);
+      discarded = fetched.discarded_streams;
+      data = fetched;
       version++;
       firstFetchError = null;
     } catch (e) {
@@ -57,6 +61,7 @@
   // Действие над потоком вернуло его новый вид — заменяем поток в списке.
   function replaceStream(stream) {
     version++;
+    discarded = discarded.filter((id) => id !== stream.id);
     data.streams = data.streams.map((s) => (s.id === stream.id ? stream : s));
   }
 </script>
@@ -98,6 +103,7 @@
       {stream}
       {showAll}
       announced={data.campaign.changed_as_a_whole}
+      discarded={discarded.includes(stream.id)}
       onchange={replaceStream}
       onrefresh={load}
     />

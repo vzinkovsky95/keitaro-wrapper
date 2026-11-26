@@ -3,6 +3,7 @@
   Keitaro сохраняли (нажать Fetch, чтобы проверить), оранжевый — и то и другое (конфликт, Push заблокирован),
   серый — поток удалён в Keitaro. Поток без офферов показывается только именем. Кнопки Push/Cancel
   активны, пока поток жёлтый; сервер возвращает can_push и причину отказа (push_error).
+  Fetch, сбросивший черновик (офферы изменили в Keitaro), говорит об этом плашкой (discarded).
   Одно событие подписано один раз: синюю метку на карточке не ставим, если о сохранении уже
   говорит баннер кампании (announced), а объяснение под Push про сохранение в Keitaro появляется
   только после настоящей попытки Push.
@@ -15,7 +16,7 @@
   import OfferPicker from './OfferPicker.svelte';
   import OfferRow from './OfferRow.svelte';
 
-  let { stream, showAll, announced, onchange, onrefresh } = $props();
+  let { stream, showAll, announced, discarded, onchange, onrefresh } = $props();
 
   let busy = $state(false);
   let error = $state(null);
@@ -91,6 +92,10 @@
     <p class="muted">{t('editor.missing')}</p>
   {/if}
 
+  {#if discarded}
+    <p class="warning">{t('editor.draft_discarded')}</p>
+  {/if}
+
   {#if !stream.editable && !stream.missing}
     <p class="muted">{t('editor.no_offers')}</p>
   {:else}
@@ -139,7 +144,7 @@
       {#if pushHint}
         <span class="error">
           {errorText({ code: pushHint, details: {} })}
-          {#if stream.color === 'orange'}{t('editor.draft_kept')}{/if}
+          {#if stream.color === 'orange'}{t('editor.draft_at_risk')}{/if}
         </span>
         {#if pushHint === 'shares_sum_not_100'}
           <button type="button" onclick={() => run(() => recalculateStream(stream.id))} disabled={locked}>
